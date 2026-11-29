@@ -7,17 +7,19 @@ import { apiClient, getAuthToken } from '../../../lib/api-client';
 import CheckoutPage from '../page';
 
 const mockPush = vi.fn();
+let mockSearchParams = new URLSearchParams();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
     replace: mockPush,
   }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => mockSearchParams,
 }));
 
 describe('Task T5.1d — Checkout & Idempotency Key Handling (WEB-T10..T13)', () => {
   beforeEach(() => {
     mockPush.mockClear();
+    mockSearchParams = new URLSearchParams();
     useCartStore.getState().clear();
     useAuthStore.getState().logout();
     window.localStorage.clear();
@@ -418,6 +420,54 @@ describe('Task T5.1d — Checkout & Idempotency Key Handling (WEB-T10..T13)', ()
       expect(cancelCall![1]?.method).toBe('PATCH');
       expect(JSON.parse(String(cancelCall![1]?.body))).toEqual({ status: 'CANCELLED' });
     });
+  });
+
+  it('[WEB-T13-F] ignores canceled orderId query param and creates a fresh order on retry', async () => {
+    mockSearchParams = new URLSearchParams('orderId=39&canceled=true');
+    useAuthStore.getState().login('valid_jwt_token', { id: 1, email: 'customer@brewlite.vn' });
+    useCartStore.getState().addItem({
+      productId: 2,
+      name: 'Cà Phê Muối',
+      size: 'M',
+      unitPrice: 40000,
+      quantity: 1,
+    });
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/inventory/pricing-config')) {
+        return Promise.resolve(new Response(JSON.stringify({ vouchers: [] }), { status: 200 }));
+      }
+      if (url.includes('/orders')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ id: 606, status: 'PENDING' }), { status: 201 }),
+        );
+      }
+      if (url.includes('/payments/zalopay/create')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ orderId: 606, appTransId: '261129_606_111', amount: 40000 }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unhandled URL: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<CheckoutPage />);
+
+    expect(screen.getByRole('status').textContent).toContain('#39');
+    expect(screen.getByRole('status').textContent).toContain('đã được hủy');
+
+    fireEvent.click(screen.getByTestId('zalopay-gateway-button'));
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith(
+        '/gateway/zalopay?orderId=606&appTransId=261129_606_111&amount=40000',
+      );
+    });
+    const createCall = fetchMock.mock.calls.find(([u]) => String(u).includes('/payments/zalopay/create'));
+    expect(JSON.parse(String(createCall![1]?.body))).toEqual({ orderId: 606 });
   });
 });
 

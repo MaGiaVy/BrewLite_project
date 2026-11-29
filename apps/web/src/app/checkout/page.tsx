@@ -174,6 +174,7 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderIdParam = searchParams.get("orderId");
+  const canceledParam = searchParams.get("canceled") === "true";
 
   const { items, selectTotal, clear, appliedPromo } = useCartStore();
   const { user, isAuthenticated } = useAuthStore();
@@ -194,8 +195,9 @@ function CheckoutContent() {
   // Execution state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  // Không tái sử dụng mã đơn đã hủy khi quay về từ /gateway/zalopay?canceled=true
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(
-    orderIdParam || null
+    canceledParam ? null : orderIdParam || null
   );
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -1214,6 +1216,25 @@ function CheckoutContent() {
                 <span>100% Cashless • An Toàn</span>
               </div>
             </div>
+
+            {/* Thông báo khi vừa hủy đơn & hoàn kho từ cổng ZaloPay */}
+            {canceledParam && !pendingOrderId && !checkoutError && (
+              <div
+                role="status"
+                style={{
+                  marginBottom: 16,
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "#f0fdf4",
+                  border: "1px solid #bbf7d0",
+                  color: "#166534",
+                  fontSize: 13,
+                  lineHeight: 1.5,
+                }}
+              >
+                Đơn hàng {orderIdParam ? `#${orderIdParam} ` : ""}đã được hủy và hoàn trả nguyên liệu về kho. Giỏ hàng vẫn được giữ để bạn đặt đơn mới.
+              </div>
+            )}
 
             {/* Thông báo lỗi thanh toán nếu có */}
             {checkoutError && (
