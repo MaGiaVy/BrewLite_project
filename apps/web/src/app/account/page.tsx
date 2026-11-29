@@ -35,7 +35,7 @@ function useSafeRouter() {
 export default function AccountPage() {
   const router = useSafeRouter();
   const { user, isAuthenticated, logout, refreshProfile } = useAuthStore();
-  const { items, setAppliedPromo, getTotalCount } = useCartStore();
+  const { items, setAppliedPromo, getTotalCount, clear: clearCart } = useCartStore();
 
   const [mounted, setMounted] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -532,6 +532,8 @@ export default function AccountPage() {
               type="button"
               className={styles.logoutBtn}
               onClick={() => {
+                // Xóa giỏ hàng & mã giảm giá hiện tại khi chủ động đăng xuất để không lẫn sang tài khoản khác
+                clearCart();
                 logout();
                 if (router) router.push('/login');
               }}

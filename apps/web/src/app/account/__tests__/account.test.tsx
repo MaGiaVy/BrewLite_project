@@ -278,7 +278,16 @@ describe('Task T5.1g — Mobile Account Page (/account)', () => {
     });
   });
 
-  it('logs out and redirects to login when clicking Đăng xuất tài khoản', () => {
+  it('logs out, clears cart and promo, and redirects to login when clicking Đăng xuất tài khoản', () => {
+    useCartStore.getState().addItem({
+      productId: 1,
+      name: 'Cà Phê Muối',
+      size: 'M',
+      unitPrice: 45000,
+      quantity: 1,
+    });
+    useCartStore.getState().setAppliedPromo('BREW10');
+
     render(<AccountPage />);
 
     const logoutBtn = screen.getByRole('button', { name: /Đăng xuất tài khoản/i });
@@ -286,6 +295,8 @@ describe('Task T5.1g — Mobile Account Page (/account)', () => {
 
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().user).toBeNull();
+    expect(useCartStore.getState().items).toHaveLength(0);
+    expect(useCartStore.getState().appliedPromo).toBeNull();
     expect(mockPush).toHaveBeenCalledWith('/login');
   });
 });
