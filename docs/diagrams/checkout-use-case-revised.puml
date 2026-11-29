@@ -41,7 +41,7 @@ rectangle "Phân hệ Đặt hàng, Thanh toán & Pha chế (BrewLite)" {
   ' Cụm Tạo đơn hàng (Customer)
   usecase "Tạo đơn hàng (PENDING)" as ORD
   usecase "Đăng nhập / Đăng ký (JWT)" as AUTH
-  usecase "Tính giá Server-side & VAT 8%" as PRICE
+  usecase "Tính giá Server-side (0% VAT)" as PRICE
   usecase "Trừ giữ kho BOM (Optimistic Lock)" as BOM
   usecase "Kiểm soát trùng lặp (Idempotency-Key)" as IDEM
   usecase "Áp dụng Voucher & Điểm thưởng" as VOUCHER
@@ -49,8 +49,7 @@ rectangle "Phân hệ Đặt hàng, Thanh toán & Pha chế (BrewLite)" {
   ' Cụm Thanh toán (Customer + Gateway)
   usecase "Thanh toán đơn hàng" as PAY
   usecase "Thanh toán Ví ZaloPay v2 (TTL 15p)" as PAY_ZP
-  usecase "Thanh toán Mô phỏng (Mock / Bank Card)" as PAY_MOCK
-  usecase "Thử thanh toán lại (PAYMENT_FAILED -> PENDING)" as PAY_RETRY
+  usecase "Thanh toán Mô phỏng\n(Thẻ, Apple/Google Pay, VietQR)" as PAY_MOCK
 
   usecase "Ký HMAC KEY1 & Tạo giao dịch" as ZP_CREATE
   usecase "Xác thực Webhook KEY2 & Chốt PAID (CAS)" as ZP_CB
@@ -82,8 +81,7 @@ ORD <.. VOUCHER : <<extend>> [dùng ưu đãi]
 
 ' Include / Extend cụm Thanh toán
 PAY <.. PAY_ZP : <<extend>> [ZaloPay]
-PAY <.. PAY_MOCK : <<extend>> [Mock / Card]
-PAY <.. PAY_RETRY : <<extend>> [thất bại]
+PAY <.. PAY_MOCK : <<extend>> [Mock]
 
 PAY_ZP ..> ZP_CREATE : <<include>>
 PAY_ZP ..> ZP_CB : <<include>>

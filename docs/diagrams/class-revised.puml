@@ -53,6 +53,7 @@ package "1. Người dùng, Phân quyền (RBAC) & Điểm thưởng" {
         + getProfile(): UserProfile
         + updateProfile(fullName?: String, phone?: String): UserProfile
         + changePassword(oldPass: String, newPass: String): AuthResult
+        + validateSession(tokenVersion: Int): Boolean
     }
 
     class Customer {
@@ -150,6 +151,7 @@ package "2. Thực đơn, Định lượng BOM & Tồn kho" {
         - updatedAt: DateTime
         + getStockStatus(): String
         + deductAtomic(amount: Float, expectedVersion: Int): Boolean
+        + restoreStock(amount: Float): Void
         + restock(addAmount: Float, unitCost?: Float): Void
         + adjustStock(newStock: Float): Void
     }
@@ -232,9 +234,11 @@ package "3. Đơn hàng, Mã giảm giá & Thanh toán" {
         - createdAt: DateTime
         - updatedAt: DateTime
         + calculateFinalTotal(): Float
+        + reserveBomStock(): Boolean
         + assertTransition(nextStatus: OrderStatus): Void
         + markPaidCAS(): Boolean
         + cancelAndRefund(): Boolean
+        + expirePendingOrders(ttlMinutes: Int = 15): Int
     }
 
     class OrderItem {
@@ -277,8 +281,16 @@ package "3. Đơn hàng, Mã giảm giá & Thanh toán" {
         - method: PaymentMethod
         - status: PaymentStatus
         - createdAt: DateTime
+        + checkIdempotency(key: String): Boolean
         + markSuccess(): Void
         + markFailed(): Void
+    }
+
+    class PaymentService <<service>> {
+        + createZaloPayOrder(orderId: Int, amount: Float): ZaloPayOrderResponse
+        + verifyZaloPayCallback(dataStr: String, requestMac: String): Boolean
+        + queryZaloPayStatus(appTransId: String): ZaloPayQueryResult
+        + chargeMockGateway(amount: Float, method: PaymentMethod): GatewayResult
     }
 
     enum OrderStatus {
@@ -308,71 +320,18 @@ package "3. Đơn hàng, Mã giảm giá & Thanh toán" {
     Order ..> OrderStatus : trạng thái
     Payment ..> PaymentMethod : phương thức
     Payment ..> PaymentStatus : kết quả
+    Payment ..> PaymentService : tích hợp ZaloPay v2 / Mock
 }
 
 ' =========================================================================
-' 4. DOMAIN & INFRASTRUCTURE SERVICES
-' =========================================================================
-package "4. Dịch vụ Hạ tầng & Nghiệp vụ cốt lõi (Domain Services)" {
-
-    class JwtAuthService <<service>> {
-        - jwtSecret: String
-        - expiresIn: String = "7d"
-        + signToken(payload: JwtPayload): String
-        + validateToken(payload: JwtPayload): JwtUserPayload
-        + enforceRoles(userRole: Role, requiredRoles: List<Role>): Boolean
-    }
-
-    class BomInventoryEngine <<service>> {
-        + computeRequiredIngredients(items: List<OrderItem>): List<RequiredIngredient>
-        + deductBomWithOptimisticLock(items: List<OrderItem>): Void
-        + refundOrderResources(order: Order, notePrefix: String): Void
-    }
-
-    class ZaloPayService <<service>> {
-        - appId: Int
-        - key1: String
-        - key2: String
-        - createEndpoint: String
-        - queryEndpoint: String
-        + generateAppTransId(orderId: Int): String
-        + computeCreateOrderMac(params: Map): String
-        + createOrder(orderId: Int, amount: Float): ZaloPayOrderResponse
-        + verifyCallback(dataStr: String, requestMac: String): Boolean
-        + queryStatus(appTransId: String): ZaloPayQueryResult
-    }
-
-    class MockGatewayService <<service>> {
-        + charge(amount: Float, method: PaymentMethod, simulateFailure?: Boolean): GatewayResult
-    }
-
-    class ExpireOrdersJob <<service>> {
-        - ttlMinutes: Int = 15
-        + handleExpiredOrders(): Void
-        + expirePendingOrders(): Int
-    }
-
-    ' Xếp gọn các Service thành 2 hàng để không kéo dài chiều ngang
-    JwtAuthService -[hidden]down-> ZaloPayService
-    BomInventoryEngine -[hidden]down-> MockGatewayService
-    ZaloPayService -[hidden]right-> MockGatewayService
-    MockGatewayService -[hidden]right-> ExpireOrdersJob
-}
-
-' =========================================================================
-' CROSS-PACKAGE RELATIONSHIPS & LAYOUT (2x2 GRID, ZERO CLIPPING)
+' CROSS-PACKAGE RELATIONSHIPS & LAYOUT (ZERO CLIPPING)
 ' =========================================================================
 Customer "0..1" --> "0..*" Order : đặt đơn
 OrderItem ..> Product : snapshot productId
-User ..> JwtAuthService : xác thực JWT & tokenVersion
-Order ..> BomInventoryEngine : giữ & hoàn kho BOM
-Payment ..> ZaloPayService : tích hợp ZaloPay v2 (KEY1/KEY2)
-Payment ..> MockGatewayService : thanh toán mô phỏng
-ExpireOrdersJob ..> Order : tự hủy quá hạn >15p
-ExpireOrdersJob ..> BomInventoryEngine : hoàn kho tự động
+Order ..> Ingredient : trừ / hoàn kho BOM
 
-' Ép bố cục 2 tầng (Tầng trên: 1 + 2 | Tầng dưới: 3 + 4) để ảnh cân đối, không bị cắt >4096px
+' Ép bố cục 2 tầng (Tầng trên: 1 + 2 | Tầng dưới: 3) để ảnh cân đối, dễ đọc
 UserVoucher -[hidden]down-> Order
-InventoryLog -[hidden]down-> JwtAuthService
+InventoryLog -[hidden]down-> PaymentService
 
 @enduml

@@ -1,0 +1,166 @@
+@startuml sequence_checkout_revised
+autonumber
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1E293B
+skinparam NoteBorderColor #B45309
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteFontColor #1E293B
+skinparam sequence {
+  LifeLineBorderColor #334155
+  LifeLineBorderThickness 1.3
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #1E293B
+  ParticipantBackgroundColor #F8FAFC
+  ActorBorderColor #1E293B
+  ActorBackgroundColor #FFFFFF
+  DatabaseBorderColor #1E293B
+  DatabaseBackgroundColor #F8FAFC
+  GroupBorderColor #334155
+  GroupBackgroundColor #FFFFFF
+  GroupHeaderFontStyle bold
+  DividerBackgroundColor #E2E8F0
+  DividerBorderColor #475569
+  DividerFontStyle bold
+}
+
+title Biểu đồ Tuần tự Luồng Đặt hàng & Thanh toán ZaloPay (BrewLite — Revised)
+
+actor "Customer\n(Khách hàng)" as Customer
+participant "Next.js Web\n(/checkout, /gateway/zalopay)" as Web
+participant "NestJS API\n(Orders & Payments)" as API
+database "PostgreSQL\n(Prisma ORM)" as DB
+participant "ZaloPay Gateway\n(v2 Sandbox)" as Gateway
+
+== PHẦN 1: KHỞI TẠO ĐƠN HÀNG, IDEMPOTENCY & KHÓA KHO BOM (PENDING) ==
+
+activate Customer
+Customer -> Web : Chọn Ví ZaloPay & bấm\n"Mở Cổng Thanh Toán ZaloPay"
+activate Web
+note over Web
+  1. Kiểm tra JWT (chưa đăng nhập -> /auth/login)
+  & sinh Idempotency-Key (UUIDv4) cho phiên đặt hàng
+end note
+
+Web -> API : POST /orders\n[Bearer JWT, Idempotency-Key]\n{ items, discountCode? }
+activate API
+note over API
+  2. JwtAuthGuard + RolesGuard (CUSTOMER)
+  Chuẩn hóa Idempotency-Key (<= 255 ký tự) & Validate DTO
+end note
+
+API -> DB : order.findUnique({ userId, idempotencyKey })
+activate DB
+DB --> API : Kết quả tra cứu khóa Idempotency
+deactivate DB
+
+alt TH 1: Idempotency-Key ĐÃ TỒN TẠI (Replay)
+  note over API
+    3a. Đối chiếu payload đã lưu:
+    • Khớp payload -> trả đơn cũ (KHÔNG tạo đơn / trừ kho lần 2)
+    • Lệch payload -> trả HTTP 409 Conflict
+  end note
+  API --> Web : HTTP 201 Created (đơn cũ) / 409 Conflict
+  Web --> Customer : Khôi phục đơn hiện có an toàn (hoặc báo xung đột)
+
+else TH 2: Đơn hàng MỚI — Transaction ACID & Khóa kho BOM
+  note over API, DB #DCFCE7
+    3b. prisma.$transaction (ACID)
+    • SELECT User FOR UPDATE (chặn >= 5 đơn PENDING/PAYMENT_FAILED)
+    • Kiểm tra đủ công thức Recipe, tính giá Server-side (0% VAT)
+    • Kiểm tra & trừ lượt Voucher (DiscountCode 1 lần/user hoặc UserVoucher)
+  end note
+
+  API -> DB : Bắt đầu Transaction ACID
+  activate DB
+
+  loop Trừ kho BOM (Optimistic Locking, tối đa 3 lần thử)
+    API -> DB : ingredient.updateMany({\n  where: { id, version, stock >= req },\n  data: { stock: -req, version: +1 }\n})
+  end
+
+  alt Đủ kho & không xung đột version
+    API -> DB : order.create(PENDING, TTL 15 phút / 900s)\n+ orderItem.createMany() + inventoryLog.create(SALE)
+    DB --> API : Commit Transaction & trả về Order
+    API --> Web : HTTP 201 Created { id: orderId, status: PENDING, totalAmount }
+    Web --> Customer : Lưu pendingOrderId & chuyển sang Pha 2
+  else Thiếu công thức / Hết kho (400) hoặc cạn 3 lần retry version (409)
+    API -> DB : Rollback toàn bộ Transaction
+    DB --> API : Xác nhận Rollback
+    API --> Web : HTTP 400 Bad Request / 409 Conflict
+    Web --> Customer : Giữ nguyên giỏ hàng & hiển thị thông báo lỗi
+  end
+  deactivate DB
+end
+deactivate API
+deactivate Web
+
+== PHẦN 2: THANH TOÁN QUA VÍ ZALOPAY v2 (TTL 15 PHÚT) ==
+
+Web -> API : POST /payments/zalopay/create\n[Bearer JWT] { orderId }
+activate Web
+activate API
+note over API
+  4. Kiểm tra chủ đơn (chống IDOR 403),
+  kiểm tra trạng thái PENDING & hạn TTL 15 phút,
+  ký chữ ký số HMAC-SHA256 (KEY1)
+end note
+
+API -> Gateway : POST v2/create (app_id, app_trans_id, amount, mac KEY1)
+activate Gateway
+Gateway --> API : Trả order_url & app_trans_id (QR PENDING)
+deactivate Gateway
+
+API --> Web : HTTP 200 OK { orderUrl, appTransId, amount }
+deactivate API
+Web --> Customer : Điều hướng /gateway/zalopay\n(hiển thị QR & đồng hồ giữ chỗ 15:00)
+
+alt TH 1: Thanh toán ZaloPay thành công
+  Customer -> Web : Quét QR ZaloPay hoặc bấm\n"Xác nhận thanh toán" (Sandbox)
+  Gateway --> API : IPN POST /payments/zalopay/callback (HMAC KEY2)\nhoặc Web -> POST /payments/zalopay/confirm (Sandbox)
+  activate API
+  note over API
+    5a. Xác thực chữ ký HMAC-SHA256 (KEY2),
+    đối chiếu amount & appTransId, kiểm tra hạn 15 phút
+  end note
+
+  note over API, DB #DCFCE7
+    5b. Transaction CAS chốt đơn PAID
+    • Điểm Hạt Vàng (+floor(total / 1.000đ)) chưa cộng ở PAID,
+      sẽ cộng khi KDS hoàn tất READY -> COMPLETED
+  end note
+
+  API -> DB : order.updateMany(PENDING -> PAID, version + 1)\n+ payment.create(method: EWALLET, status: SUCCESS)
+  activate DB
+  DB --> API : Commit thành công
+  deactivate DB
+
+  API --> Web : HTTP 200 OK { status: PAID }
+  deactivate API
+  Web --> Customer : Xóa giỏ hàng & thông báo thanh toán thành công
+
+else TH 2: Khách bấm "Hủy đơn & Hoàn kho" hoặc quá hạn 15 phút
+  Customer -> Web : Bấm "Hủy đơn & Hoàn kho"\n(hoặc ExpireOrdersJob quét quá 15 phút)
+  Web -> API : PATCH /orders/:id/status { status: "CANCELLED" }
+  activate API
+
+  note over API, DB #DCFCE7
+    6. CAS Order (PENDING -> CANCELLED, version + 1)
+    & refundOrderResources(): hoàn 100% kho BOM
+    (InventoryLog: CANCEL_REFUND) + hoàn lượt Voucher
+  end note
+
+  API -> DB : Cập nhật Order -> CANCELLED,\ncộng lại Ingredient.stock & hoàn Voucher
+  activate DB
+  DB --> API : Commit hoàn kho thành công
+  deactivate DB
+
+  API --> Web : HTTP 200 OK { status: CANCELLED }
+  deactivate API
+  Web --> Customer : Quay về /checkout?canceled=true\n(thông báo đã hủy & hoàn kho, giữ nguyên giỏ hàng)
+end
+deactivate Web
+deactivate Customer
+
+@enduml
