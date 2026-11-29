@@ -22,7 +22,7 @@ import { assertTransition } from './state-machine.helper';
 import { refundOrderResources } from '../orders/order-refund.helper';
 import { normalizeIdempotencyKey } from '../common/helpers/idempotency-key.helper';
 
-const ORDER_PAYMENT_TTL_MS = 5 * 60 * 1000; // 5 minutes (300s)
+const ORDER_PAYMENT_TTL_MS = 15 * 60 * 1000; // 15 minutes (900s)
 
 export interface PaymentResponse {
   success: boolean;
@@ -60,12 +60,14 @@ export class PaymentsService {
     @Optional() private readonly mockPaymentService?: MockPaymentService,
   ) {}
 
+  // Kiểm tra orderId phải là số nguyên dương hợp lệ
   private assertValidOrderId(orderId: unknown): asserts orderId is number {
     if (typeof orderId !== 'number' || !Number.isInteger(orderId) || orderId <= 0) {
       throw new BadRequestException('Mã đơn hàng không hợp lệ');
     }
   }
 
+  // Kiểm tra quyền sở hữu đơn hàng (chỉ chủ đơn được thực hiện thao tác thanh toán)
   private assertCanAccessOrder(
     order: { userId?: number | null },
     userId: number | undefined,
@@ -76,6 +78,7 @@ export class PaymentsService {
     }
   }
 
+  // Kiểm tra quyền xem trạng thái thanh toán (chủ đơn hoặc nhân viên STAFF/ADMIN)
   private assertCanReadPaymentStatus(
     order: { userId?: number | null },
     userId: number | undefined,
@@ -91,6 +94,7 @@ export class PaymentsService {
     }
   }
 
+  // Trích xuất orderId từ mã giao dịch ZaloPay dạng YYMMDD_orderId_random
   private extractOrderIdFromAppTransId(appTransId?: unknown): number | null {
     if (typeof appTransId !== 'string' || !appTransId.trim()) return null;
     const parts = appTransId.split('_');
@@ -99,6 +103,7 @@ export class PaymentsService {
     return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
   }
 
+  // Xác nhận mã giao dịch appTransId khớp với đúng đơn hàng đang xử lý
   private assertAppTransIdMatchesOrder(appTransId: string, orderId: number): void {
     const parsedOrderId = this.extractOrderIdFromAppTransId(appTransId);
     if (parsedOrderId === null || parsedOrderId !== orderId) {
@@ -108,6 +113,7 @@ export class PaymentsService {
     }
   }
 
+  // Thực thi thao tác DB bên trong SAVEPOINT để phục hồi an toàn nếu gặp lỗi P2002
   private async runInSavepoint<T>(
     tx: any,
     name: string,
@@ -131,6 +137,7 @@ export class PaymentsService {
     }
   }
 
+  // Gọi cổng thanh toán giả lập (tương thích MockGatewayService và MockPaymentService)
   private async invokePaymentGateway(
     amount: number,
     method: PaymentMethod,
@@ -148,6 +155,7 @@ export class PaymentsService {
     return new MockGatewayService().charge(amount, method, simulateFailure);
   }
 
+  // Đóng gói phản hồi thanh toán idempotent từ bản ghi Payment đã xử lý trước đó
   private buildIdempotentPaymentResponse(existingPayment: any): PaymentResponse {
     return {
       success: existingPayment.status === PaymentStatus.SUCCESS,
@@ -162,6 +170,7 @@ export class PaymentsService {
     };
   }
 
+  // Lưu bản ghi Payment trong transaction (hỗ trợ upsert khi thử lại và bắt P2002 khi trùng key)
   private async recordMockPaymentInTx(
     tx: any,
     currentOrder: { id: number },
@@ -262,11 +271,13 @@ export class PaymentsService {
     return { paymentRecord };
   }
 
+  // Kiểm tra đơn hàng đã quá thời hạn thanh toán 15 phút hay chưa
   private isOrderExpired(order: { createdAt?: Date | string | null }): boolean {
     if (!order.createdAt) return false;
     return Date.now() - new Date(order.createdAt).getTime() > ORDER_PAYMENT_TTL_MS;
   }
 
+  // Hủy đơn hàng quá hạn qua CAS và hoàn kho BOM + voucher
   private async cancelExpiredOrder(
     order: any,
     performedBy: string,
@@ -303,6 +314,7 @@ export class PaymentsService {
     });
   }
 
+  // Trừ voucher cá nhân cho đơn hàng cũ chưa đánh dấu voucherDeducted khi thanh toán thành công
   private async deductLegacyUserVoucherIfNeeded(tx: any, order: any): Promise<void> {
     if (
       !order.userId ||
@@ -366,6 +378,7 @@ export class PaymentsService {
     }
   }
 
+  // Xử lý thanh toán đơn hàng qua cổng giả lập kèm Idempotency-Key và CAS (POST /payments)
   async processPayment(
     dto: CreatePaymentDto,
     userId: number,
@@ -390,6 +403,7 @@ export class PaymentsService {
       'Ban khong co quyen thanh toan cho don hang nay',
     );
 
+    // Kiểm tra Idempotency-Key chống thanh toán trùng lặp
     let preloadedPayment: any = null;
     if (normalizedIdempotencyKey) {
       const existingPayment = await this.prisma.payment.findUnique({
@@ -413,9 +427,10 @@ export class PaymentsService {
       }
     }
 
+    // Chặn đơn đã hủy và tự động hủy + hoàn kho nếu quá hạn thanh toán 15 phút
     if (order.status === OrderStatus.CANCELLED) {
       throw new BadRequestException(
-        'Đơn hàng đã bị hủy hoặc hết hạn thanh toán (quá 5 phút). Vui lòng tạo đơn mới.',
+        'Đơn hàng đã bị hủy hoặc hết hạn thanh toán (quá 15 phút). Vui lòng tạo đơn mới.',
       );
     }
 
@@ -426,13 +441,14 @@ export class PaymentsService {
       await this.cancelExpiredOrder(
         order,
         userId ? `User #${userId}` : 'Hệ thống (Auto-Expire)',
-        'Hoàn kho do đơn hàng quá hạn 5 phút khi thanh toán',
+        'Hoàn kho do đơn hàng quá hạn 15 phút khi thanh toán',
       );
       throw new BadRequestException(
-        'Đơn hàng đã hết hạn thanh toán (quá 5 phút) và đã được tự động hủy.',
+        'Đơn hàng đã hết hạn thanh toán (quá 15 phút) và đã được tự động hủy.',
       );
     }
 
+    // Lấy tổng tiền từ DB và xác thực bước chuyển trên máy trạng thái
     const paymentAmount = order.totalAmount;
     const effectiveSimulateFailure =
       Boolean(dto.simulateFailure) || process.env.MOCK_PAYMENT_MODE === 'failure';
@@ -447,6 +463,7 @@ export class PaymentsService {
       assertTransition(order.status, targetStatus);
     }
 
+    // Giao dịch thanh toán: chuyển trạng thái đơn qua CAS, gọi cổng thu tiền và lưu bản ghi Payment
     try {
       return await this.prisma.$transaction(async (tx) => {
         const currentOrder = await tx.order.findUnique({
@@ -460,6 +477,7 @@ export class PaymentsService {
         let activeStatus = currentOrder.status;
         let activeVersion = currentOrder.version;
 
+        // Nếu đơn đang PAYMENT_FAILED, đưa về PENDING qua CAS trước khi thử thanh toán lại
         if (currentOrder.status === OrderStatus.PAYMENT_FAILED) {
           assertTransition(OrderStatus.PAYMENT_FAILED, OrderStatus.PENDING);
           const retryResult = await tx.order.updateMany({
@@ -485,6 +503,7 @@ export class PaymentsService {
               : currentOrder.version;
         }
 
+        // Gọi cổng thanh toán giả lập và cập nhật trạng thái đơn sang PAYMENT_FAILED hoặc PAID
         const gatewayResult = await this.invokePaymentGateway(
           paymentAmount,
           dto.method,
@@ -597,6 +616,7 @@ export class PaymentsService {
         };
       });
     } catch (err: any) {
+      // Bắt lỗi P2002/Conflict khi hai request đồng thời dùng chung Idempotency-Key
       if (
         (err?.code === 'P2002' || err instanceof ConflictException) &&
         normalizedIdempotencyKey
@@ -623,6 +643,7 @@ export class PaymentsService {
     }
   }
 
+  // Chốt đơn hàng sang PAID qua CAS và lưu bản ghi Payment ZaloPay trong transaction
   private async settleZaloPayPaymentInTx(
     tx: any,
     txOrder: any,
@@ -677,6 +698,7 @@ export class PaymentsService {
     return { casCount: cas.count, paymentCreated };
   }
 
+  // Khởi tạo giao dịch ZaloPay cho đơn hàng chờ thanh toán (POST /payments/zalopay/create)
   async createZaloPayOrder(
     orderId: number,
     userId: number,
@@ -715,10 +737,10 @@ export class PaymentsService {
       await this.cancelExpiredOrder(
         order,
         userId ? `User #${userId}` : 'Hệ thống (Auto-Expire)',
-        'Hoàn kho do đơn hàng quá hạn 5 phút khi tạo giao dịch ZaloPay',
+        'Hoàn kho do đơn hàng quá hạn 15 phút khi tạo giao dịch ZaloPay',
       );
       throw new BadRequestException(
-        'Đơn hàng đã hết hạn thanh toán (quá 5 phút) và đã được tự động hủy.',
+        'Đơn hàng đã hết hạn thanh toán (quá 15 phút) và đã được tự động hủy.',
       );
     }
 
@@ -749,6 +771,7 @@ export class PaymentsService {
     });
   }
 
+  // Xử lý Webhook Callback từ ZaloPay: xác thực MAC, đối chiếu số tiền và chốt đơn PAID (POST /payments/zalopay/callback)
   async handleZaloPayCallback(body?: { data?: unknown; mac?: unknown; type?: number } | null) {
     if (!this.zaloPayService) {
       return { return_code: 0, return_message: 'ZaloPayService unavailable' };
@@ -764,6 +787,7 @@ export class PaymentsService {
       return { return_code: -1, return_message: 'invalid callback payload' };
     }
 
+    // Kiểm tra chữ ký HMAC-SHA256 từ ZaloPay (Key2)
     let isValid = false;
     try {
       isValid = this.zaloPayService.verifyCallback(body.data, body.mac);
@@ -776,6 +800,7 @@ export class PaymentsService {
       return { return_code: -1, return_message: 'mac not equal' };
     }
 
+    // Phân tích payload callback và đối chiếu orderId giữa embed_data và app_trans_id
     try {
       const dataJson = JSON.parse(body.data);
       const { app_trans_id, amount, zp_trans_id, embed_data } = dataJson;
@@ -824,6 +849,7 @@ export class PaymentsService {
         return { return_code: 0, return_message: 'order not found' };
       }
 
+      // Trả về idempotent nếu đơn đã thanh toán trước đó và kiểm tra chống gian lận số tiền
       const alreadyProcessedStatuses: OrderStatus[] = [
         OrderStatus.PAID,
         OrderStatus.PREPARING,
@@ -848,6 +874,7 @@ export class PaymentsService {
         return { return_code: 2, return_message: 'Số tiền thanh toán không khớp đơn hàng' };
       }
 
+      // Từ chối đơn đã hủy, quá hạn 15 phút (tự hủy + hoàn kho) hoặc đang PAYMENT_FAILED
       if (order.status === OrderStatus.CANCELLED) {
         this.logger.warn(
           `[ZaloPay Callback] Đơn hàng #${orderId} đã bị hủy hoặc hết hạn, từ chối cập nhật trạng thái PAID`,
@@ -860,16 +887,16 @@ export class PaymentsService {
         this.isOrderExpired(order)
       ) {
         this.logger.warn(
-          `[ZaloPay Callback] Đơn hàng #${orderId} đã quá hạn thanh toán 5 phút, tự động hủy và hoàn kho.`,
+          `[ZaloPay Callback] Đơn hàng #${orderId} đã quá hạn thanh toán 15 phút, tự động hủy và hoàn kho.`,
         );
         await this.cancelExpiredOrder(
           order,
           'ZaloPay Callback (Auto-Expire)',
-          'Hoàn kho do webhook ZaloPay đến sau khi đơn hàng quá hạn 5 phút',
+          'Hoàn kho do webhook ZaloPay đến sau khi đơn hàng quá hạn 15 phút',
         );
         return {
           return_code: 0,
-          return_message: 'Đơn hàng đã quá hạn thanh toán (5 phút) và đã được hủy',
+          return_message: 'Đơn hàng đã quá hạn thanh toán (15 phút) và đã được hủy',
         };
       }
 
@@ -883,6 +910,7 @@ export class PaymentsService {
         };
       }
 
+      // Chốt đơn hàng sang PAID qua CAS và tạo bản ghi Payment trong transaction
       const txResult = await this.prisma.$transaction(async (tx) => {
         const txOrder = tx.order?.findUnique
           ? await tx.order.findUnique({ where: { id: orderId } })
@@ -953,6 +981,7 @@ export class PaymentsService {
     }
   }
 
+  // Tra cứu trạng thái thanh toán ZaloPay và đồng bộ với v2/query nếu đang chờ (GET /payments/zalopay/status/:orderId)
   async getZaloPayStatus(
     orderId: number,
     userId: number,
@@ -1009,13 +1038,13 @@ export class PaymentsService {
       await this.cancelExpiredOrder(
         order,
         userId ? `User #${userId}` : 'Hệ thống (Auto-Expire)',
-        'Hoàn kho do đơn hàng quá hạn 5 phút khi tra cứu trạng thái ZaloPay',
+        'Hoàn kho do đơn hàng quá hạn 15 phút khi tra cứu trạng thái ZaloPay',
       );
       return {
         orderId: order.id,
         status: OrderStatus.CANCELLED,
         isPaid: false,
-        message: 'Đơn hàng đã hết hạn thanh toán (quá 5 phút) và đã được tự động hủy.',
+        message: 'Đơn hàng đã hết hạn thanh toán (quá 15 phút) và đã được tự động hủy.',
       };
     }
 
@@ -1092,6 +1121,7 @@ export class PaymentsService {
     };
   }
 
+  // Giả lập xác nhận thanh toán ZaloPay Sandbox bằng payload ký Key2 (POST /payments/zalopay/confirm)
   async confirmZaloPaySandbox(
     orderId?: number,
     userId?: number,
@@ -1142,10 +1172,10 @@ export class PaymentsService {
       await this.cancelExpiredOrder(
         order,
         userId ? `User #${userId}` : 'Hệ thống (Auto-Expire)',
-        'Hoàn kho do đơn hàng quá hạn 5 phút khi xác nhận ZaloPay Sandbox',
+        'Hoàn kho do đơn hàng quá hạn 15 phút khi xác nhận ZaloPay Sandbox',
       );
       throw new BadRequestException(
-        'Đơn hàng đã hết hạn thanh toán (quá 5 phút) và đã được tự động hủy.',
+        'Đơn hàng đã hết hạn thanh toán (quá 15 phút) và đã được tự động hủy.',
       );
     }
 
@@ -1185,6 +1215,7 @@ export class PaymentsService {
     };
   }
 
+  // Hủy giao dịch ZaloPay Sandbox qua CAS và hoàn kho BOM + voucher (POST /payments/zalopay/cancel)
   async cancelZaloPaySandbox(
     orderId: number,
     userId?: number,
@@ -1200,7 +1231,7 @@ export class PaymentsService {
       throw new NotFoundException(`Không tìm thấy đơn hàng #${orderId}`);
     }
 
-    // Sandbox cancel remains owner-only (BE-C1); Staff/Admin cancel customer PAID orders via PATCH /orders/:id/status
+    // Chỉ chủ đơn mới được hủy trên cổng Sandbox; nhân viên/quản trị hủy đơn PAID qua PATCH /orders/:id/status
     this.assertCanAccessOrder(
       order,
       userId,

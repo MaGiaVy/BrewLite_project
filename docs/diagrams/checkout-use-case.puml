@@ -39,7 +39,7 @@ rectangle "Phân hệ Đặt hàng & Thanh toán (UC-07 .. UC-12)" {
   usecase "Cộng điểm Hạt Vàng\n(khi COMPLETED, 1.000đ = 1đ)" as UC_Loyalty
   usecase "Thử lại thanh toán\n(PAYMENT_FAILED -> PENDING)" as UC_Retry
   usecase "Hủy / Xóa đơn hàng &\nHoàn kho BOM / Voucher" as UC_Cancel
-  usecase "Tự động hết hạn đơn\nsau 5 phút TTL" as UC_Expire
+  usecase "Tự động hết hạn đơn\nsau 15 phút TTL" as UC_Expire
   usecase "Theo dõi tiến độ đơn\n(Polling 5s /orders/:id)" as UC_Track
 }
 

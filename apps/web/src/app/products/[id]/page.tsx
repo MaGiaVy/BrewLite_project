@@ -87,6 +87,7 @@ const ICE_OPTIONS = [
 const DRINK_NOTE_CHIPS = ['+ Ít sữa đặc', '+ Thêm túi mang đi', '+ Không đường'];
 const BAKERY_NOTE_CHIPS = ['+ Hâm thật nóng', '+ Cắt đôi bánh', '+ Thêm túi mang đi', '+ Thêm sốt trực tiếp'];
 
+// Trang chi tiết sản phẩm: tùy chọn kích cỡ, nhiệt độ, độ ngọt, lượng đá, topping và thêm vào giỏ hàng
 export default function ProductDetailPage({
   params,
 }: {
@@ -157,7 +158,7 @@ export default function ProductDetailPage({
     };
   }, [params]);
 
-  // Load product data + pricing config
+  // Tải chi tiết sản phẩm (GET /products/:id) và cấu hình giá size/topping (GET /inventory/pricing-config)
   useEffect(() => {
     if (!resolvedId) return;
     let active = true;
@@ -166,6 +167,7 @@ export default function ProductDetailPage({
         setLoading(true);
         setError(null);
         const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+        // Gọi song song chi tiết món (GET /products/:id) và cấu hình giá/topping (GET /inventory/pricing-config)
         const [productRes, pricingRes] = await Promise.allSettled([
           fetch(`${baseUrl}/products/${resolvedId}`),
           fetch(`${baseUrl}/inventory/pricing-config`),
@@ -307,6 +309,7 @@ export default function ProductDetailPage({
   const isSoldOut = product ? isProductOutOfStock(product) : true;
   const isSelectedSizeOut = !isBakery && outOfStockSizes.includes(selectedSize);
 
+  // Bật/tắt lựa chọn topping cho món hiện tại
   const toggleTopping = (toppingId: string) => {
     setSelectedToppingIds((prev) =>
       prev.includes(toppingId)
@@ -315,6 +318,7 @@ export default function ProductDetailPage({
     );
   };
 
+  // Chèn nhanh ghi chú gợi ý vào ô ghi chú cho Barista
   const handleInsertNote = (text: string) => {
     if (!baristaNotes.trim()) {
       setBaristaNotes(text);
@@ -323,6 +327,7 @@ export default function ProductDetailPage({
     }
   };
 
+  // Tăng/giảm số lượng ly hoặc phần đặt mua (giới hạn từ 1 đến 20)
   const handleAdjustQuantity = (delta: number) => {
     const next = quantity + delta;
     if (next >= 1 && next <= 20) {
@@ -337,6 +342,7 @@ export default function ProductDetailPage({
     }
   };
 
+  // Thêm món đã tùy biến vào giỏ hàng Zustand và tự điều hướng về trang thực đơn
   const handleAddToCart = () => {
     if (!product || isSoldOut || isSelectedSizeOut) return;
 

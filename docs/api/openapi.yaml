@@ -460,7 +460,7 @@ paths:
     post:
       tags: [Payments]
       summary: Webhook IPN tu ZaloPay xac thuc chu ky HMAC-SHA256
-      description: Kiem tra data va mac la chuoi khong rong (tra return_code -1 neu sai), xac thuc MAC Key2, chong trung appTransId xuyen don hang (409 -> return_code 1/0) va tu choi neu don da het han 5 phut (300s).
+      description: Kiem tra data va mac la chuoi khong rong (tra return_code -1 neu sai), xac thuc MAC Key2, chong trung appTransId xuyen don hang (409 -> return_code 1/0) va tu choi neu don da het han 15 phut (900s).
       requestBody:
         required: true
         content:

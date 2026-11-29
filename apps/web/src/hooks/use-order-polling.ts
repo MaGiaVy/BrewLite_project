@@ -47,6 +47,7 @@ export interface OrderDetail {
   items?: OrderDetailItem[];
 }
 
+// Hook theo dõi trạng thái đơn hàng thời gian thực mỗi 5 giây và tự dừng khi đơn COMPLETED hoặc CANCELLED
 export function useOrderPolling(
   orderId: string | number | null | undefined,
   intervalMs = 5000,
@@ -64,6 +65,7 @@ export function useOrderPolling(
       if (!orderId || isStoppedRef.current) return;
 
       try {
+        // Theo dõi trạng thái đơn hàng mỗi 5 giây (GET /orders/:id)
         const res = await apiClient(`/orders/${orderId}`, { signal });
         if (!res.ok) {
           throw new Error('Không thể tải thông tin đơn hàng.');

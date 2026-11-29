@@ -41,7 +41,7 @@ export class AuthController {
   }
 
   /**
-   * GET /auth/me — Lấy thông tin user hiện tại kèm loyaltyPoints (Task 10)
+   * GET /auth/me — Lấy thông tin tài khoản hiện tại kèm điểm Hạt Vàng (loyaltyPoints)
    * Yêu cầu JWT Bearer Token
    */
   @UseGuards(JwtAuthGuard)

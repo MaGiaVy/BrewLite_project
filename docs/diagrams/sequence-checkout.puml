@@ -47,11 +47,11 @@ alt Lỗi kho / công thức (400 / 409)
   API --> Web : 400 Bad Request / 409 Conflict
   Web --> Customer : Hiển thị lỗi để chỉnh giỏ hàng
 else Giữ kho thành công
-  DB --> API : Tạo Order (PENDING, TTL 5 phút (300s)) & InventoryLog
+  DB --> API : Tạo Order (PENDING, TTL 15 phút (900s)) & InventoryLog
   deactivate DB
   API --> Web : 201 Created (orderId, totalAmount)
   deactivate API
-  Web --> Customer : Hiển thị màn hình chờ thanh toán (TTL 5 phút (300s))
+  Web --> Customer : Hiển thị màn hình chờ thanh toán (TTL 15 phút (900s))
 end
 deactivate Web
 
@@ -67,7 +67,7 @@ alt ZaloPay Sandbox (/gateway/zalopay)
   activate Gateway
   Gateway --> API : orderUrl / appTransId (hiện QR PENDING)
   deactivate Gateway
-  API --> Web : Điều hướng /gateway/zalopay (QR 5 phút)
+  API --> Web : Điều hướng /gateway/zalopay (QR 15 phút)
   deactivate API
 
   alt Khách bấm "Hủy đơn & Hoàn kho" khi đang hiện QR (PENDING)
@@ -109,7 +109,7 @@ else Mock Payment (POST /payments)
     deactivate API
     Web --> Customer : Xóa giỏ hàng & chuyển sang /orders/:id
   else Thất bại (chỉ phát sinh với Mock Payment)
-    API -> DB : Cập nhật Order -> PAYMENT_FAILED\n(giữ kho BOM trong 5 phút (300s) TTL)
+    API -> DB : Cập nhật Order -> PAYMENT_FAILED\n(giữ kho BOM trong 15 phút (900s) TTL)
     activate DB
     DB --> API : Commit
     deactivate DB

@@ -27,6 +27,7 @@ interface AuthRequest extends Request {
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  // Tạo đơn hàng mới, áp voucher và trừ kho giữ chỗ BOM (POST /orders)
   @UseGuards(JwtAuthGuard)
   @Post()
   createOrder(
@@ -37,6 +38,7 @@ export class OrdersController {
     return this.ordersService.createOrder(dto, req.user.userId, idempotencyKey);
   }
 
+  // Lấy danh sách toàn bộ đơn hàng cho trang quản trị (GET /orders — Chỉ ADMIN)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Get()
@@ -44,12 +46,14 @@ export class OrdersController {
     return this.ordersService.getAllOrdersForAdmin();
   }
 
+  // Lấy lịch sử đơn hàng của người dùng đang đăng nhập (GET /orders/me)
   @UseGuards(JwtAuthGuard)
   @Get('me')
   getMyOrders(@Request() req: AuthRequest) {
     return this.ordersService.getMyOrders(req.user.userId);
   }
 
+  // Lấy hàng đợi đơn hàng cho màn hình pha chế Barista KDS (GET /orders/barista/queue)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STAFF, Role.ADMIN)
   @Get('barista/queue')
@@ -57,6 +61,7 @@ export class OrdersController {
     return this.ordersService.getBaristaQueue();
   }
 
+  // Lấy chi tiết đơn hàng theo ID kèm ảnh món và lịch sử thanh toán (GET /orders/:id)
   @UseGuards(JwtAuthGuard)
   @Get(':id')
   getOrderById(
@@ -66,6 +71,7 @@ export class OrdersController {
     return this.ordersService.getOrderById(id, req.user.userId, req.user.role);
   }
 
+  // Cập nhật trạng thái đơn hàng: hủy, thử lại thanh toán hoặc chuyển bước pha chế (PATCH /orders/:id/status)
   @UseGuards(JwtAuthGuard)
   @Patch(':id/status')
   updateOrderStatus(
@@ -81,6 +87,7 @@ export class OrdersController {
     );
   }
 
+  // Xóa đơn hàng đã hủy hoặc chưa thanh toán và hoàn tài nguyên nếu cần (DELETE /orders/:id)
   @UseGuards(JwtAuthGuard)
   @Delete(':id')
   deleteOrder(

@@ -92,6 +92,7 @@ function formatSugarLevel(sugar?: string): string {
 
 const formatVND = (n: number) => `${(n || 0).toLocaleString('vi-VN')} ₫`;
 
+// Trang xác nhận đặt hàng thành công: hiển thị vé nhận nước, tùy biến món và tự đồng bộ trạng thái mỗi 4 giây
 export default function OrderConfirmationPage({
   params,
 }: {
@@ -124,7 +125,7 @@ export default function OrderConfirmationPage({
     };
   }, [params]);
 
-  // Play sound when barista changes status to READY or COMPLETED
+  // Phát chuông báo qua Web Audio API khi Barista cập nhật trạng thái sang READY hoặc COMPLETED
   const playPickupChime = useCallback(() => {
     try {
       const AudioCtx =
@@ -151,7 +152,7 @@ export default function OrderConfirmationPage({
     }
   }, []);
 
-  // Fetch from API and merge with localStorage snapshot
+  // Tải thông tin đơn hàng định kỳ mỗi 4 giây và gộp với bản chụp tùy biến từ localStorage
   useEffect(() => {
     if (!orderId) return;
 
@@ -177,6 +178,7 @@ export default function OrderConfirmationPage({
 
     const fetchOrderData = async (isInitial = false) => {
       try {
+        // Tải chi tiết và cập nhật trạng thái đơn hàng mỗi 4 giây (GET /orders/:id)
         const res = await apiClient(`/orders/${orderId}`);
         if (res.ok) {
           const apiData = await res.json();
@@ -266,6 +268,7 @@ export default function OrderConfirmationPage({
     };
   }, [orderId, playPickupChime]);
 
+  // Sao chép mã đơn hàng vào clipboard
   const handleCopyOrderId = () => {
     if (!orderId) return;
     try {

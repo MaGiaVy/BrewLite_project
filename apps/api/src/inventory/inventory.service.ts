@@ -30,6 +30,7 @@ export const DEFAULT_VOUCHER_MAX_DISCOUNTS: Record<string, number> = {
   BREW50: 60000,
 };
 
+// Xác định mức giảm giá tối đa mặc định theo mã voucher hoặc phần trăm giảm
 export function resolveDefaultMaxDiscount(code: string, discountPercent: number): number {
   const upper = (code || '').toUpperCase().trim();
   if (DEFAULT_VOUCHER_MAX_DISCOUNTS[upper]) {
@@ -72,6 +73,7 @@ export class InventoryService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  // Chuẩn hóa thông tin nguyên vật liệu kèm trạng thái tồn kho (OK/LOW_STOCK/OUT_OF_STOCK) và giá trị kho
   private formatIngredient(ing: any) {
     if (!ing) return ing;
     const stock = Number(ing.stock ?? 0);
@@ -101,6 +103,7 @@ export class InventoryService {
     };
   }
 
+  // Ẩn thông tin giá nhập kho (costPerUnit, totalInventoryValue) đối với nhân viên STAFF
   private sanitizeIngredientForRole(formatted: any, isAdmin = true) {
     if (isAdmin || !formatted) return formatted;
     const {
@@ -111,6 +114,7 @@ export class InventoryService {
     return rest;
   }
 
+  // Tính số phần phục vụ tối đa của sản phẩm dựa trên định lượng công thức BOM
   calculateServings(product: any): {
     availableServings: number;
     isOutOfStock: boolean;
@@ -173,6 +177,7 @@ export class InventoryService {
     };
   }
 
+  // Lấy danh sách toàn bộ nguyên vật liệu trong kho theo quyền (ADMIN xem kèm giá nhập)
   async getAllIngredients(isAdmin = true) {
     try {
       const list = await this.prisma.ingredient.findMany({
@@ -213,6 +218,7 @@ export class InventoryService {
     return [];
   }
 
+  // Tạo mới nguyên vật liệu hoặc vật tư bao bì trong kho (POST /inventory/ingredients)
   async createIngredient(dto: CreateIngredientDto) {
     const cleanCode = dto.code.trim().toUpperCase().replace(/\s+/g, '_');
     const existing = await this.prisma.ingredient.findUnique({
@@ -239,6 +245,7 @@ export class InventoryService {
     return this.formatIngredient(created);
   }
 
+  // Cập nhật thông tin nguyên vật liệu qua Optimistic Locking và bảo vệ mã bao bì PKG_
   async updateIngredient(id: number, dto: UpdateIngredientDto) {
     const current = await this.prisma.ingredient.findUnique({ where: { id } });
     if (!current) {
@@ -300,6 +307,7 @@ export class InventoryService {
     return this.formatIngredient(refreshed);
   }
 
+  // Xóa nguyên vật liệu nếu không phải bao bì hệ thống và chưa gắn công thức hay nhật ký kho
   async deleteIngredient(id: number) {
     const current = await this.prisma.ingredient.findUnique({
       where: { id },
@@ -351,6 +359,7 @@ export class InventoryService {
     };
   }
 
+  // Nhập thêm tồn kho nguyên vật liệu qua Optimistic Locking và ghi nhật ký RESTOCK
   async restockIngredient(
     id: number,
     dto: RestockIngredientDto,
@@ -416,6 +425,7 @@ export class InventoryService {
     return this.formatIngredient(refreshed);
   }
 
+  // Kiểm kê đặt trực tiếp tồn kho, giá nhập hoặc ngưỡng cảnh báo kèm nhật ký ADJUST
   async setIngredientStock(
     id: number,
     dto: UpdateIngredientStockDto,
@@ -481,6 +491,7 @@ export class InventoryService {
     return this.formatIngredient(refreshed);
   }
 
+  // Lấy 80 bản ghi nhật ký nhập/xuất/hoàn/kiểm kê kho gần nhất (GET /inventory/logs)
   async getInventoryLogs() {
     if (!(this.prisma as any).inventoryLog?.findMany) return [];
     return (this.prisma as any).inventoryLog.findMany({
@@ -489,6 +500,7 @@ export class InventoryService {
     });
   }
 
+  // Lấy ma trận công thức BOM của sản phẩm và topping (ẩn giá vốn với STAFF)
   async getRecipeMatrix(isAdmin = true) {
     const products = await this.prisma.product.findMany({
       ...(isAdmin ? {} : { where: { isActive: true } }),
@@ -538,6 +550,7 @@ export class InventoryService {
     };
   }
 
+  // Thêm mới hoặc cập nhật định lượng nguyên liệu trong công thức BOM theo size
   async upsertRecipe(dto: UpsertRecipeDto) {
     const product = await this.prisma.product.findUnique({
       where: { id: dto.productId },
@@ -579,6 +592,7 @@ export class InventoryService {
     });
   }
 
+  // Cập nhật size hoặc định lượng của một dòng công thức BOM theo ID
   async updateRecipe(id: number, dto: UpdateRecipeDto) {
     const existing = await this.prisma.recipe.findUnique({ where: { id } });
     if (!existing) {
@@ -599,6 +613,7 @@ export class InventoryService {
     });
   }
 
+  // Xóa một dòng nguyên liệu khỏi công thức BOM của món
   async deleteRecipe(id: number) {
     const existing = await this.prisma.recipe.findUnique({ where: { id } });
     if (!existing) {
@@ -609,7 +624,7 @@ export class InventoryService {
     return { deleted: true, id };
   }
 
-  // ─── TOPPING FULL CRUD & PRICING ───────────────────────────────────────────
+  // Thêm mới hoặc cập nhật thành phần topping và đồng bộ tên, mô tả, giá bán cho cùng toppingId
   async createToppingRecipe(dto: CreateToppingRecipeDto) {
     const cleanId = dto.toppingId.trim().toLowerCase().replace(/\s+/g, '_');
     const ing = await this.prisma.ingredient.findUnique({
@@ -653,7 +668,7 @@ export class InventoryService {
       },
     });
 
-    // Đồng bộ tên, mô tả, giá, trạng thái cho các thành phần khác cùng toppingId (M-06)
+    // Đồng bộ tên, mô tả, giá, trạng thái cho các thành phần khác cùng toppingId
     if ((this.prisma.toppingRecipe as any)?.updateMany) {
       await (this.prisma.toppingRecipe as any).updateMany({
         where: { toppingId: cleanId },
@@ -669,6 +684,7 @@ export class InventoryService {
     return upserted;
   }
 
+  // Cập nhật thông tin giá bán, trạng thái và định lượng của topping
   async updateToppingRecipe(id: number, dto: UpdateToppingRecipeDto) {
     const existing = await this.prisma.toppingRecipe.findUnique({
       where: { id },
@@ -718,6 +734,7 @@ export class InventoryService {
     });
   }
 
+  // Xóa toàn bộ dòng định lượng thuộc cùng một mã topping
   async deleteToppingRecipe(id: number) {
     const existing = await this.prisma.toppingRecipe.findUnique({
       where: { id },
@@ -740,11 +757,12 @@ export class InventoryService {
     };
   }
 
-  // ─── GLOBAL SIZE PRICING & PUBLIC PRICING CONFIG ──────────────────────────
+  // Lấy cấu hình phụ thu size S/M/L chuẩn toàn quán
   async getGlobalSizePricing() {
     return fetchGlobalSizePricing(this.prisma);
   }
 
+  // Cập nhật phụ thu size S/M/L chuẩn toàn quán vào bảng StoreSetting
   async updateGlobalSizePricing(dto: UpdateSizePricingDto) {
     if ((this.prisma as any).storeSetting?.upsert) {
       await Promise.all([
@@ -780,6 +798,7 @@ export class InventoryService {
     return this.getGlobalSizePricing();
   }
 
+  // Tổng hợp cấu hình giá size, topping và voucher công khai cho khách hàng (ẩn giá vốn COGS)
   async getPublicPricingConfig() {
     const [sizePricing, toppingRows, vouchers] = await Promise.all([
       this.getGlobalSizePricing(),
@@ -895,7 +914,7 @@ export class InventoryService {
       },
     ];
 
-    // Bảo mật INV-03: Loại bỏ trường giá vốn cogs khỏi API Public để không rò rỉ bí mật kinh doanh
+    // Loại bỏ trường giá vốn cogs khỏi API công khai để tránh lộ chi phí nội bộ
     const sanitizeTopping = (t: any) => {
       const { cogs: _cogs, ...publicData } = t;
       return publicData;
@@ -921,7 +940,7 @@ export class InventoryService {
     };
   }
 
-  // ─── VOUCHERS / DISCOUNT CODES CRUD ────────────────────────────────────────
+  // Lấy danh sách mã giảm giá toàn hệ thống (hỗ trợ lọc chỉ mã đang hoạt động)
   async getAllVouchers(onlyActive = false) {
     if (!(this.prisma as any).discountCode?.findMany) return [];
     return (this.prisma as any).discountCode.findMany({
@@ -930,6 +949,7 @@ export class InventoryService {
     });
   }
 
+  // Tạo mã giảm giá mới kèm mức giảm tối đa mặc định nếu chưa chỉ định
   async createVoucher(dto: CreateVoucherDto) {
     const cleanCode = dto.code.trim().toUpperCase().replace(/\s+/g, '');
     const existing = await (this.prisma as any).discountCode.findUnique({
@@ -961,6 +981,7 @@ export class InventoryService {
     });
   }
 
+  // Cập nhật thông tin hoặc bật/tắt trạng thái áp dụng của mã giảm giá
   async updateVoucher(id: number, dto: UpdateVoucherDto) {
     const existing = await (this.prisma as any).discountCode.findUnique({
       where: { id },
@@ -998,6 +1019,7 @@ export class InventoryService {
     });
   }
 
+  // Xóa mã giảm giá khỏi hệ thống theo ID
   async deleteVoucher(id: number) {
     const existing = await (this.prisma as any).discountCode.findUnique({
       where: { id },
@@ -1009,6 +1031,7 @@ export class InventoryService {
     return { deleted: true, id, code: existing.code };
   }
 
+  // Tổng hợp số liệu quản trị 7 ngày: doanh thu, COGS, lợi nhuận gộp, tồn kho và món bán chạy
   async getDashboardStats() {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);

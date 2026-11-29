@@ -25,6 +25,7 @@ import {
 } from './dto/product.dto';
 import { ProductsService } from './products.service';
 
+// Guard JWT tùy chọn: cho phép truy cập công khai nhưng vẫn đọc req.user nếu gửi kèm token
 @Injectable()
 export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
   handleRequest(err: any, user: any) {
@@ -35,6 +36,7 @@ export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
   }
 }
 
+// Trích xuất thông tin người dùng đã xác thực từ request (trả về null nếu khách vãng lai)
 export function extractUserFromRequest(
   req?: any,
 ): { role?: Role; [key: string]: any } | null {
@@ -45,6 +47,7 @@ export function extractUserFromRequest(
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
+  // Lấy danh sách sản phẩm kèm trạng thái tồn kho theo BOM (GET /products)
   @UseGuards(OptionalJwtAuthGuard)
   @Get()
   findAll(
@@ -64,6 +67,7 @@ export class ProductsController {
     return this.productsService.findAll(showAll, isAdmin);
   }
 
+  // Lấy chi tiết một sản phẩm kèm danh sách topping khả dụng (GET /products/:id)
   @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
   findOne(
@@ -77,6 +81,7 @@ export class ProductsController {
     return this.productsService.findOne(id, isAdmin, isStaffOrAdmin);
   }
 
+  // Tạo sản phẩm mới trong thực đơn (POST /products — Chỉ ADMIN)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Post()
@@ -84,6 +89,7 @@ export class ProductsController {
     return this.productsService.create(dto);
   }
 
+  // Bật/tắt trạng thái tạm hết hàng thủ công cho món (PATCH /products/:id/sold-out — STAFF/ADMIN)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STAFF, Role.ADMIN)
   @Patch(':id/sold-out')
@@ -97,6 +103,7 @@ export class ProductsController {
     return this.productsService.toggleSoldOut(id, dto, isAdmin);
   }
 
+  // Bật/tắt hiển thị hoặc ngừng kinh doanh sản phẩm (PATCH /products/:id/visibility — Chỉ ADMIN)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Patch(':id/visibility')
@@ -107,6 +114,7 @@ export class ProductsController {
     return this.productsService.toggleVisibility(id, dto);
   }
 
+  // Cập nhật thông tin, giá gốc và phụ thu size của sản phẩm (PATCH /products/:id — Chỉ ADMIN)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Patch(':id')
@@ -117,6 +125,7 @@ export class ProductsController {
     return this.productsService.update(id, dto);
   }
 
+  // Xóa sản phẩm khỏi thực đơn (DELETE /products/:id — Chỉ ADMIN)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Delete(':id')

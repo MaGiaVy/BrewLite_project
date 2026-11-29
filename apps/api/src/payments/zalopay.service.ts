@@ -47,7 +47,7 @@ export class ZaloPayService {
     const isProd = process.env.NODE_ENV === 'production';
     const hasKeys = Boolean(process.env.ZALOPAY_KEY1 && process.env.ZALOPAY_KEY2);
     if (isProd && !hasKeys) {
-      // Log warning at startup so Docker API can boot with MOCK_PAYMENT_MODE; fail closed on any ZaloPay call
+      // Ghi cảnh báo khi khởi động để API vẫn chạy được chế độ giả lập; chặn gọi ZaloPay nếu thiếu khóa
       this.logger.warn(
         'Missing ZALOPAY_KEY1 or ZALOPAY_KEY2 in production environment; ZaloPay endpoints will fail closed.',
       );
@@ -66,6 +66,7 @@ export class ZaloPayService {
       process.env.ZALOPAY_CALLBACK_URL || 'http://localhost:3001/payments/zalopay/callback';
   }
 
+  // Kiểm tra bắt buộc cấu hình ZALOPAY_KEY1/KEY2 trên môi trường Production (fail-closed)
   private assertConfigured(): void {
     if (process.env.NODE_ENV === 'production' && (!this.key1?.trim() || !this.key2?.trim())) {
       throw new Error(
@@ -83,6 +84,7 @@ export class ZaloPayService {
     }
   }
 
+  // Tạo mã giao dịch app_trans_id theo định dạng YYMMDD_orderId_random (múi giờ Việt Nam)
   generateAppTransId(orderId: number): string {
     const now = new Date();
     const vnTime = new Date(now.getTime() + (7 * 60 + now.getTimezoneOffset()) * 60000);
@@ -93,6 +95,7 @@ export class ZaloPayService {
     return `${yy}${mm}${dd}_${orderId}_${randomSuffix}`;
   }
 
+  // Tính chữ ký HMAC-SHA256 (Key1) cho yêu cầu tạo giao dịch ZaloPay
   computeCreateOrderMac(params: {
     appTransId: string;
     appUser: string;
@@ -115,6 +118,7 @@ export class ZaloPayService {
     return createHmac('sha256', this.key1).update(data).digest('hex');
   }
 
+  // Gửi yêu cầu khởi tạo giao dịch thanh toán tới ZaloPay v2/create API
   async createOrder(params: ZaloPayCreateOrderParams): Promise<ZaloPayCreateOrderResult> {
     this.assertConfigured();
     const { orderId, amount, description, appUser = 'brewlite_customer' } = params;
@@ -184,6 +188,7 @@ export class ZaloPayService {
     };
   }
 
+  // Xác thực chữ ký HMAC-SHA256 (Key2) của Webhook Callback bằng timingSafeEqual
   verifyCallback(dataStr: string, requestMac: string): boolean {
     this.assertConfigured();
     if (
@@ -203,6 +208,7 @@ export class ZaloPayService {
     return timingSafeEqual(computedBuf, reqBuf);
   }
 
+  // Tạo payload Callback ZaloPay giả lập đã ký Key2 phục vụ xác nhận Sandbox
   createMockCallbackPayload(
     orderId: number,
     amount: number,
@@ -228,6 +234,7 @@ export class ZaloPayService {
     return { data: dataStr, mac, type: 1 };
   }
 
+  // Truy vấn trạng thái giao dịch từ ZaloPay v2/query API
   async queryStatus(appTransId: string): Promise<ZaloPayQueryResult> {
     this.assertConfigured();
     const data = [this.appId, appTransId, this.key1].join('|');

@@ -152,7 +152,7 @@ export async function computeRequiredIngredients(
         const lowerTop =
           typeof topStr === 'string' ? topStr.toLowerCase().trim() : '';
         if (!lowerTop) continue;
-        // Exact match only (C-01): prevent substring collisions or inactive toppings
+        // Khớp chính xác mã hoặc tên topping đang hoạt động, tránh trùng chuỗi con
         const matchedTops = activeToppingRecipes.filter(
           (tr: any) =>
             tr.toppingId?.toLowerCase() === lowerTop ||

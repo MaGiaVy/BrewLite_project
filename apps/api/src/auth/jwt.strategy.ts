@@ -19,6 +19,7 @@ export interface JwtUserPayload {
   role: Role;
 }
 
+// Chiến lược Passport-JWT trích xuất và xác thực Bearer Token từ header Authorization
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(private readonly prisma: PrismaService) {
@@ -29,6 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
+  // Kiểm tra JWT, trạng thái tồn tại/khóa tài khoản và đối chiếu tokenVersion trong DB
   async validate(payload: JwtPayload): Promise<JwtUserPayload> {
     const rawSub = payload?.sub ?? payload?.userId;
     const userId = Number(rawSub);

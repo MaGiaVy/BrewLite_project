@@ -13,6 +13,7 @@ import { UpdateCustomerDto } from './dto/update-customer.dto';
 export class CustomersService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Lấy danh sách khách hàng (CUSTOMER) kèm tổng số đơn hàng đã đặt
   async getAllCustomers() {
     return this.prisma.user.findMany({
       where: { role: Role.CUSTOMER },
@@ -32,6 +33,7 @@ export class CustomersService {
     });
   }
 
+  // Lấy chi tiết thông tin một tài khoản khách hàng theo ID
   async getCustomerById(id: number) {
     const customer = await this.prisma.user.findUnique({
       where: { id },
@@ -57,6 +59,7 @@ export class CustomersService {
     return customer;
   }
 
+  // Tạo tài khoản khách hàng mới với điểm Hạt Vàng khởi tạo cố định bằng 0
   async createCustomer(dto: CreateCustomerDto) {
     const normalizedEmail = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({
@@ -103,6 +106,7 @@ export class CustomersService {
     });
   }
 
+  // Cập nhật thông tin khách hàng, đổi mật khẩu/khóa tài khoản (tuyệt đối không sửa loyaltyPoints)
   async updateCustomer(id: number, dto: UpdateCustomerDto) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user || user.role !== Role.CUSTOMER) {
@@ -161,6 +165,7 @@ export class CustomersService {
     });
   }
 
+  // Khóa hoặc mở khóa tài khoản khách hàng và tăng tokenVersion khi khóa
   async toggleCustomerStatus(id: number, isActive: boolean) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user || user.role !== Role.CUSTOMER) {
@@ -185,6 +190,7 @@ export class CustomersService {
     });
   }
 
+  // Xóa vĩnh viễn khách hàng nếu chưa có đơn, ngược lại chuyển sang khóa mềm để bảo toàn doanh thu
   async deleteCustomer(id: number) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user || user.role !== Role.CUSTOMER) {

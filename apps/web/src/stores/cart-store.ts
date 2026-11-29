@@ -55,13 +55,16 @@ export interface CartStore {
   getSubtotal: () => number;
 }
 
+// Zustand store quản lý giỏ hàng, tùy biến đồ uống, mã khuyến mãi và lưu bền vững localStorage
 export const useCartStore = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
       appliedPromo: null,
+      // Lưu hoặc gỡ mã giảm giá đang áp dụng cho giỏ hàng
       setAppliedPromo: (code) => set({ appliedPromo: code }),
 
+      // Thêm món vào giỏ hàng (tự gộp số lượng nếu trùng productId, size và topping)
       addItem: (input) => {
         const toppingIds = [...(input.toppingIds ?? [])].sort();
         const lineId = `${input.productId}-${input.size}-${toppingIds.join(',')}`;
@@ -105,6 +108,7 @@ export const useCartStore = create<CartStore>()(
         });
       },
 
+      // Cập nhật số lượng món theo lineId (tự xóa nếu <= 0, giới hạn tối đa 20)
       updateQty: (lineId, quantity) => {
         set((state) => {
           if (quantity <= 0) {
@@ -119,6 +123,7 @@ export const useCartStore = create<CartStore>()(
         });
       },
 
+      // Cập nhật tùy biến chi tiết của món trong giỏ (size, đá, đường, topping, ghi chú)
       updateCartItem: (lineId, updatedData) => {
         set((state) => ({
           items: state.items.map((item) =>
@@ -127,20 +132,24 @@ export const useCartStore = create<CartStore>()(
         }));
       },
 
+      // Xóa một món khỏi giỏ hàng theo lineId
       removeItem: (lineId) => {
         set((state) => ({
           items: state.items.filter((item) => item.lineId !== lineId),
         }));
       },
 
+      // Xóa sạch toàn bộ giỏ hàng và mã khuyến mãi sau khi thanh toán thành công
       clear: () => {
         set({ items: [], appliedPromo: null });
       },
 
+      // Tính tổng tiền tạm tính của toàn bộ món trong giỏ hàng
       selectTotal: () => {
         return get().items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
       },
 
+      // Đếm tổng số ly/phần đang có trong giỏ hàng
       getTotalCount: () => {
         return get().items.reduce((sum, item) => sum + item.quantity, 0);
       },

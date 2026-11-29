@@ -615,7 +615,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
     });
 
     describe('Task 4 — Retry Step, 5m Expiry Refund, Voucher Guard & CAS', () => {
-      it('retry đơn PAYMENT_FAILED trong 5 phút thực hiện 2 bước CAS (PAYMENT_FAILED -> PENDING -> PAID)', async () => {
+      it('retry đơn PAYMENT_FAILED trong 15 phút thực hiện 2 bước CAS (PAYMENT_FAILED -> PENDING -> PAID)', async () => {
         mockPrisma.order.findUnique.mockResolvedValue({
           id: 50,
           userId: 1,
@@ -678,7 +678,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
         );
       });
 
-      it('đơn PAYMENT_FAILED quá hạn 5 phút tự động CAS cancel sang CANCELLED, gọi hoàn kho/voucher và ném BadRequestException', async () => {
+      it('đơn PAYMENT_FAILED quá hạn 15 phút tự động CAS cancel sang CANCELLED, gọi hoàn kho/voucher và ném BadRequestException', async () => {
         const expiredDate = new Date(Date.now() - 16 * 60 * 1000);
         mockPrisma.order.findUnique.mockResolvedValue({
           id: 51,
@@ -754,7 +754,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
         expect(mockPrisma.userVoucher.create).toHaveBeenCalled();
       });
 
-      it('đơn PENDING quá hạn 5 phút cũng tự động CAS cancel sang CANCELLED và giảm DiscountCode.usageCount trước khi ném BadRequestException', async () => {
+      it('đơn PENDING quá hạn 15 phút cũng tự động CAS cancel sang CANCELLED và giảm DiscountCode.usageCount trước khi ném BadRequestException', async () => {
         const expiredDate = new Date(Date.now() - 16 * 60 * 1000);
         mockPrisma.order.findUnique.mockResolvedValue({
           id: 52,
@@ -1167,7 +1167,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
           expect(mockZaloPayService.createOrder).not.toHaveBeenCalled();
         });
 
-        it('Task 5: cho phép retry createZaloPayOrder từ PAYMENT_FAILED (trong 5 phút) bằng CAS PAYMENT_FAILED -> PENDING', async () => {
+        it('Task 5: cho phép retry createZaloPayOrder từ PAYMENT_FAILED (trong 15 phút) bằng CAS PAYMENT_FAILED -> PENDING', async () => {
           mockPrisma.order.findUnique.mockResolvedValue({
             id: 17,
             userId: 1,
@@ -1209,7 +1209,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
           expect(mockZaloPayService.createOrder).not.toHaveBeenCalled();
         });
 
-        it('Task 5: tự động hủy CANCELLED, hoàn kho/voucher và ném BadRequestException khi đơn PAYMENT_FAILED quá hạn 5 phút', async () => {
+        it('Task 5: tự động hủy CANCELLED, hoàn kho/voucher và ném BadRequestException khi đơn PAYMENT_FAILED quá hạn 15 phút', async () => {
           mockPrisma.order.findUnique.mockResolvedValue({
             id: 19,
             userId: 1,
@@ -1324,7 +1324,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
           expect(mockZaloPayService.createMockCallbackPayload).not.toHaveBeenCalled();
         });
 
-        it('BE-I1 / FE-I3: confirmZaloPaySandbox tự động CAS cancel + hoàn kho và ném BadRequestException nếu đơn PENDING quá hạn 5 phút', async () => {
+        it('BE-I1 / FE-I3: confirmZaloPaySandbox tự động CAS cancel + hoàn kho và ném BadRequestException nếu đơn PENDING quá hạn 15 phút', async () => {
           mockPrisma.order.findUnique.mockResolvedValue({
             id: 25,
             userId: 1,
@@ -1760,7 +1760,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
           expect(mockZaloPayService.queryStatus).not.toHaveBeenCalled();
         });
 
-        it('BE-I1: getZaloPayStatus tự động hủy CANCELLED khi đơn PENDING/PAYMENT_FAILED quá hạn 5 phút', async () => {
+        it('BE-I1: getZaloPayStatus tự động hủy CANCELLED khi đơn PENDING/PAYMENT_FAILED quá hạn 15 phút', async () => {
           mockPrisma.order.findUnique.mockResolvedValue({
             id: 34,
             userId: 1,
@@ -1935,7 +1935,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
           expect(mockZaloPayService.queryStatus).not.toHaveBeenCalled();
         });
 
-        it('BE-I1: getZaloPayStatus tự động hủy CANCELLED khi đơn PENDING/PAYMENT_FAILED quá hạn 5 phút', async () => {
+        it('BE-I1: getZaloPayStatus tự động hủy CANCELLED khi đơn PENDING/PAYMENT_FAILED quá hạn 15 phút', async () => {
           mockPrisma.order.findUnique.mockResolvedValue({
             id: 34,
             userId: 1,
@@ -2068,7 +2068,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
           expect(rawCalls.some((q: string) => q.startsWith('ROLLBACK TO SAVEPOINT '))).toBe(true);
         });
 
-        it('BE-I1: từ chối webhook callback và tự động hủy CANCELLED nếu đơn PENDING đã quá hạn 5 phút', async () => {
+        it('BE-I1: từ chối webhook callback và tự động hủy CANCELLED nếu đơn PENDING đã quá hạn 15 phút', async () => {
           mockZaloPayService.verifyCallback.mockReturnValue(true);
 
           const callbackData = {
@@ -2099,7 +2099,7 @@ describe('Task 10 — Payments, State Machine, Idempotency, Optimistic Locking &
           });
 
           expect(res.return_code).toBe(0);
-          expect(res.return_message).toBe('Đơn hàng đã quá hạn thanh toán (5 phút) và đã được hủy');
+          expect(res.return_message).toBe('Đơn hàng đã quá hạn thanh toán (15 phút) và đã được hủy');
           expect(mockPrisma.order.updateMany).toHaveBeenCalledWith(
             expect.objectContaining({
               where: {

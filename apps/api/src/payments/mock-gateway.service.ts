@@ -9,8 +9,10 @@ export interface GatewayChargeResult {
   message?: string;
 }
 
+// Cổng thanh toán giả lập phục vụ phát triển và kiểm thử luồng thanh toán
 @Injectable()
 export class MockGatewayService {
+  // Mô phỏng thu tiền (hỗ trợ ép thất bại qua simulateFailure hoặc MOCK_PAYMENT_MODE)
   async charge(
     _amount: number,
     method: PaymentMethod,

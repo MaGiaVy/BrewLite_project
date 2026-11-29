@@ -141,7 +141,7 @@ const STATUS_CONFIG: Record<
   },
 };
 
-// ── Pending Countdown Component (5 Phút Tự Hủy) ──────────────────────────────
+// ── Pending Countdown Component (15 Phút Tự Hủy) ─────────────────────────────
 function PendingCountdown({
   createdAt,
   onExpire,
@@ -150,13 +150,13 @@ function PendingCountdown({
   onExpire?: () => void;
 }) {
   const [timeLeft, setTimeLeft] = useState(() => {
-    const expireTime = new Date(createdAt).getTime() + 5 * 60 * 1000;
+    const expireTime = new Date(createdAt).getTime() + 15 * 60 * 1000;
     return Math.max(0, Math.floor((expireTime - Date.now()) / 1000));
   });
 
   useEffect(() => {
     const timer = setInterval(() => {
-      const expireTime = new Date(createdAt).getTime() + 5 * 60 * 1000;
+      const expireTime = new Date(createdAt).getTime() + 15 * 60 * 1000;
       const rem = Math.max(0, Math.floor((expireTime - Date.now()) / 1000));
       setTimeLeft(rem);
       if (rem <= 0) {
@@ -222,7 +222,7 @@ function PendingCountdown({
   );
 }
 
-// ── Main Page Component ───────────────────────────────────────────────────────
+// Trang lịch sử & theo dõi đơn hàng của khách: polling trạng thái Barista KDS mỗi 5 giây, hủy đơn PENDING và xóa đơn đã hủy
 export default function OrderListPage() {
   const router = useRouter();
   const { isAuthenticated, user } = useAuthStore();
@@ -296,10 +296,11 @@ export default function OrderListPage() {
     }
   }, []);
 
-  // 3. Tải danh sách đơn hàng & Polling real-time mỗi 5 giây
+  // 3. Tải danh sách đơn hàng của tôi & Polling real-time mỗi 5 giây (GET /orders/me)
   const fetchOrders = useCallback(
     async (isInitial = false) => {
       try {
+        // Lấy danh sách đơn hàng của tài khoản hiện tại mỗi 5 giây (GET /orders/me)
         const res = await apiClient('/orders/me');
         if (res.ok) {
           const json = await res.json();
@@ -389,9 +390,11 @@ export default function OrderListPage() {
     };
   }, [isAuthenticated, router, fetchOrders]);
 
+  // Gửi yêu cầu hủy đơn hàng và hoàn kho nguyên liệu BOM
   const requestCancelOrder = async (
     orderId: string | number,
   ): Promise<{ ok: boolean; error?: string }> => {
+    // Hủy đơn hàng & hoàn kho (PATCH /orders/:id/status -> CANCELLED)
     const res = await apiClient(`/orders/${orderId}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status: 'CANCELLED' }),
@@ -404,7 +407,7 @@ export default function OrderListPage() {
     };
   };
 
-  // 4. Hủy một đơn nháp PENDING
+  // 4. Hủy một đơn nháp đang chờ thanh toán (PENDING)
   const handleCancelSingleOrder = async (orderId: string | number) => {
     try {
       const result = await requestCancelOrder(orderId);
@@ -431,7 +434,7 @@ export default function OrderListPage() {
     }
   };
 
-  // 5. Hủy tất cả đơn PENDING dở dang
+  // 5. Hủy hàng loạt toàn bộ đơn PENDING dở dang
   const handleCancelAllPending = async () => {
     const pendings = orders.filter((o) => o.status === 'PENDING');
     if (!pendings.length) return;
@@ -473,13 +476,33 @@ export default function OrderListPage() {
     }
   };
 
-  // 6. Xóa mềm đơn hàng khỏi hiển thị (Lưu localStorage)
-  const handleDeleteOrder = (orderId: string | number) => {
-    saveHiddenOrderIds(
-      hiddenOrderIds.includes(orderId)
-        ? hiddenOrderIds
-        : [...hiddenOrderIds, orderId],
-    );
+  // 6. Xóa đơn hàng đã hủy khỏi lịch sử và DB (DELETE /orders/:id)
+  const handleDeleteOrder = async (orderId: string | number) => {
+    try {
+      // Xóa đơn hàng đã hủy khỏi DB (DELETE /orders/:id)
+      const res = await apiClient(`/orders/${orderId}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        setLiveToast({
+          orderId,
+          status: 'CANCEL_ERROR',
+          message: err?.message || 'Không thể xóa đơn hàng lúc này.',
+        });
+        return;
+      }
+      setOrders((prev) => prev.filter((o) => String(o.id) !== String(orderId)));
+      if (hiddenOrderIds.includes(orderId)) {
+        saveHiddenOrderIds(hiddenOrderIds.filter((id) => String(id) !== String(orderId)));
+      }
+    } catch {
+      setLiveToast({
+        orderId,
+        status: 'CANCEL_ERROR',
+        message: 'Không thể kết nối máy chủ để xóa đơn hàng.',
+      });
+    }
   };
 
   // 7. Dọn dẹp tất cả đơn đã hủy
@@ -708,7 +731,7 @@ export default function OrderListPage() {
         </section>
       )}
 
-      {/* ── THÔNG BÁO ĐƠN CHỜ THANH TOÁN (5 PHÚT TỰ HỦY) ── */}
+      {/* ── THÔNG BÁO ĐƠN CHỜ THANH TOÁN (15 PHÚT TỰ HỦY) ── */}
       {pendingOrders.length > 0 && (
         <section className={styles.pendingBanner}>
           <div className={styles.pendingHeader}>
@@ -722,7 +745,7 @@ export default function OrderListPage() {
                 Có {pendingOrders.length} đơn hàng đang chờ thanh toán
               </h3>
               <p className={styles.pendingSubtitle}>
-                Hệ thống tự động hủy đơn sau 5 phút nếu chưa thanh toán.
+                Hệ thống tự động hủy đơn sau 15 phút nếu chưa thanh toán.
               </p>
             </div>
           </div>
@@ -1144,9 +1167,9 @@ export default function OrderListPage() {
                       <>
                         <button
                           type="button"
-                          onClick={() => handleDeleteOrder(ord.id)}
+                          onClick={() => void handleDeleteOrder(ord.id)}
                           className={`${styles.cardBtnSecondary} ${styles.cardBtnDanger}`}
-                          title="Ẩn đơn này khỏi danh sách"
+                          title="Xóa đơn hàng đã hủy"
                         >
                           <span
                             className="material-symbols-outlined"

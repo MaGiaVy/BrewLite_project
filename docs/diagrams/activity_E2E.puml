@@ -42,7 +42,7 @@ if (\n    Đã có JWT?    \n) then (Chưa)
   :Chuyển /auth/login?redirect=%2Fcheckout;
   stop
 else (Có)
-  :Mở /checkout\n(TTL thống nhất UI & Backend: 5 phút / 300s);
+  :Mở /checkout\n(TTL thống nhất UI & Backend: 15 phút / 900s);
 endif
 
 |Khách hàng|
@@ -66,12 +66,12 @@ if (\n    Đủ kho?    \n) then (Lỗi 400/409)
   stop
 else (Đủ)
   |PostgreSQL|
-  :Tạo Order PENDING\n(hoặc PAID nếu 0đ)\nTTL 5 phút (300s);
+  :Tạo Order PENDING\n(hoặc PAID nếu 0đ)\nTTL 15 phút (900s);
 endif
 
 |Web Next.js|
 if (\n    Phương thức?    \n) then (ZaloPay)
-  :Phase 2: POST /payments/zalopay/create\n-> chuyển /gateway/zalopay (QR 5p);
+  :Phase 2: POST /payments/zalopay/create\n-> chuyển /gateway/zalopay (QR 15p);
   if (\n    Hành động QR?    \n) then (Hủy đơn)
     |NestJS API|
     :Hủy đơn & Hoàn kho\nPATCH /orders/:id/status\n(PENDING -> CANCELLED);
@@ -97,14 +97,14 @@ if (\n      Thanh toán      \n      thành công?      \n) then (Có)
   :Xóa giỏ & mở /orders/:id\nPolling GET /orders/:id mỗi 5s\n(thanh tiến trình 3 bước);
 else (Thất bại - Mock)
   |PostgreSQL|
-  :Order -> PAYMENT_FAILED\n(giữ kho BOM 5p để thử lại);
+  :Order -> PAYMENT_FAILED\n(giữ kho BOM 15p để thử lại);
   |Web Next.js|
   if (\n    Hành động?    \n  ) then (Thử lại)
     :Thanh toán lại\n(PAYMENT_FAILED -> PENDING);
     stop
-  else (Hủy / Quá 5p)
+  else (Hủy / Quá 15p)
     |NestJS API|
-    :Hủy đơn (PATCH /orders/:id/status hoặc\nDELETE chủ đơn/ADMIN)\nhoặc ExpireOrdersJob (sau 5p TTL);
+    :Hủy đơn (PATCH /orders/:id/status hoặc\nDELETE chủ đơn/ADMIN)\nhoặc ExpireOrdersJob (sau 15p TTL);
     |PostgreSQL|
     :Order -> CANCELLED,\nhoàn kho BOM & Voucher;
     stop

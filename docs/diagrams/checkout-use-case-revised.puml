@@ -1,0 +1,98 @@
+@startuml checkout_use_case_revised
+left to right direction
+title Hình 1.2: Sơ đồ Use Case Trọng tâm — Phân hệ Đặt hàng, Thanh toán & Pha chế (BrewLite — Revised)
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 11
+skinparam nodesep 22
+skinparam ranksep 45
+scale max 3200 width
+
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+}
+
+actor "Nhân viên pha chế\n(Staff / Barista)" as Staff
+actor "Khách hàng\n(Customer)" as Customer
+actor "<<System>>\nCổng thanh toán\n(ZaloPay v2 / Mock)" as Gateway
+
+rectangle "Phân hệ Đặt hàng, Thanh toán & Pha chế (BrewLite)" {
+  ' Cụm Staff / Barista (KDS)
+  usecase "Xem hàng đợi KDS & Tồn kho" as KDS1
+  usecase "Cập nhật pha chế\n(PAID -> PREPARING -> READY -> COMPLETED)" as KDS2
+  usecase "Cộng điểm Hạt Vàng (1.000đ = 1 điểm)" as KDS_PTS
+  usecase "Hủy đơn PAID trước khi pha" as KDS3
+
+  ' Cụm Tạo đơn hàng (Customer)
+  usecase "Tạo đơn hàng (PENDING)" as ORD
+  usecase "Đăng nhập / Đăng ký (JWT)" as AUTH
+  usecase "Tính giá Server-side & VAT 8%" as PRICE
+  usecase "Trừ giữ kho BOM (Optimistic Lock)" as BOM
+  usecase "Kiểm soát trùng lặp (Idempotency-Key)" as IDEM
+  usecase "Áp dụng Voucher & Điểm thưởng" as VOUCHER
+
+  ' Cụm Thanh toán (Customer + Gateway)
+  usecase "Thanh toán đơn hàng" as PAY
+  usecase "Thanh toán Ví ZaloPay v2 (TTL 15p)" as PAY_ZP
+  usecase "Thanh toán Mô phỏng (Mock / Bank Card)" as PAY_MOCK
+  usecase "Thử thanh toán lại (PAYMENT_FAILED -> PENDING)" as PAY_RETRY
+
+  usecase "Ký HMAC KEY1 & Tạo giao dịch" as ZP_CREATE
+  usecase "Xác thực Webhook KEY2 & Chốt PAID (CAS)" as ZP_CB
+  usecase "Tự động hủy quá hạn 15p & Hoàn kho BOM" as REFUND
+
+  ' Cụm Theo dõi & Hủy đơn (Customer)
+  usecase "Theo dõi tiến độ & Hủy đơn PENDING" as TRACK
+}
+
+' Association chuẩn UML (đường trơn, không đầu mũi tên)
+Staff -- KDS1
+Staff -- KDS2
+Staff -- KDS3
+
+Customer -- ORD
+Customer -- PAY
+Customer -- TRACK
+
+' Include / Extend cụm Pha chế KDS
+KDS2 ..> KDS_PTS : <<include>>
+KDS3 ..> REFUND : <<include>>
+
+' Include / Extend cụm Tạo đơn hàng (dùng <.. để Base nằm bên trái ngay cạnh Customer)
+ORD <.. AUTH : <<extend>> [chưa đăng nhập]
+ORD ..> PRICE : <<include>>
+ORD ..> BOM : <<include>>
+ORD ..> IDEM : <<include>>
+ORD <.. VOUCHER : <<extend>> [dùng ưu đãi]
+
+' Include / Extend cụm Thanh toán
+PAY <.. PAY_ZP : <<extend>> [ZaloPay]
+PAY <.. PAY_MOCK : <<extend>> [Mock / Card]
+PAY <.. PAY_RETRY : <<extend>> [thất bại]
+
+PAY_ZP ..> ZP_CREATE : <<include>>
+PAY_ZP ..> ZP_CB : <<include>>
+PAY_ZP <.. REFUND : <<extend>> [quá hạn 15p / hủy]
+TRACK <.. REFUND : <<extend>> [hủy PENDING]
+
+' Association tới Tác nhân ngoài (đường trơn)
+ZP_CREATE -- Gateway
+ZP_CB -- Gateway
+PAY_MOCK -- Gateway
+
+@enduml

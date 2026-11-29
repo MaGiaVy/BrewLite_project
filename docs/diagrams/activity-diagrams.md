@@ -34,20 +34,20 @@ Biểu đồ hoạt động toàn trình (**End-to-End Activity Diagram**) mô t
 * **Kiểm tra đăng nhập (`/cart` -> `/checkout`)**: Nếu chưa có JWT hợp lệ, chuyển hướng sang `/auth/login?redirect=%2Fcheckout`.
 
 ### Giai đoạn 2: Phase 1 — Tạo đơn & Giữ kho BOM (`POST /orders`)
-* **TTL Thanh toán thống nhất (5 phút / 300s)**: Giao diện (`/checkout`, `/gateway/zalopay`) và Backend thống nhất áp dụng **TTL 5 phút (300s)**.
+* **TTL Thanh toán thống nhất (15 phút / 900s)**: Giao diện (`/checkout`, `/gateway/zalopay`) và Backend thống nhất áp dụng **TTL 15 phút (900s)**.
 * **Chống trùng lặp & Giới hạn đơn chờ**: `POST /orders` nhận header `Idempotency-Key`, khóa hàng `User` (`SELECT ... FOR UPDATE`) và kiểm tra số đơn đang chờ (`PENDING` + `PAYMENT_FAILED`) **< 5 đơn**.
 * **Kiểm tra công thức BOM bắt buộc (`requireRecipeForEachItem: true`)**: Backend kiểm tra từng sản phẩm/size trong đơn phải có ít nhất một `Recipe` được cấu hình, từ chối `400 Bad Request` nếu thiếu. Tương ứng ở `/admin`, form **"Thêm món mới"** bắt buộc chọn `>= 1` nguyên liệu kèm size (`ALL`/`S`/`M`/`L`) và định lượng `> 0`, lưu tuần tự qua `POST /inventory/recipes`.
 * **Tính giá & Kiểm soát Voucher ngay ở Phase 1**: Backend tính lại giá từ DB (0% VAT) và trừ lượt ngay trong transaction: đối với `UserVoucher` cá nhân thì giảm `quantity` và đặt `voucherDeducted = true`; đối với mã công khai (`DiscountCode`) thì chỉ tăng `usageCount` và giữ `voucherDeducted = false`. Mã giảm giá công khai (`DiscountCode`) bị giới hạn **tối đa 1 đơn không `CANCELLED` trên mỗi `userId`**; các `DiscountCode` ngưng hoạt động (`isActive = false`) cũng bị lọc khỏi danh sách `UserVoucher` trả về cho người dùng.
 * **BOM & Optimistic Locking**: Tính tổng nguyên liệu (`Recipe` + `ToppingRecipe` + bao bì đóng gói). Các nguyên liệu bắt buộc (`isRequiredForSale = true`) được trừ kho bằng `updateMany` kèm điều kiện `version` và `stock >= requiredAmount` (**tối đa 3 lần thử: 1 lần chính + 2 lần retry**). Nếu hết hàng trả `400 Bad Request`, nếu xung đột version trả `409 Conflict` và rollback toàn bộ transaction. Nếu thành công tạo đơn `PENDING` (hoặc `PAID` ngay nếu `totalAmount = 0`).
 
 ### Giai đoạn 3: Phase 2 — Thanh toán (`ZaloPay` / `Mock`) & Hết hạn
-* **Nhánh ZaloPay**: Web gọi `POST /payments/zalopay/create` -> chuyển sang `/gateway/zalopay` (giao diện QR 5 phút hỗ trợ xác nhận sandbox `POST /payments/zalopay/confirm` hoặc chờ IPN `POST /payments/zalopay/callback` xác thực HMAC-SHA256 `key2` trong lúc Web poll `GET /orders/:id`). Khi đang hiện QR (`PENDING`), khách hàng có thể chọn **"Hủy đơn & Hoàn kho"** (`PENDING -> CANCELLED`) qua `PATCH /orders/:id/status`.
+* **Nhánh ZaloPay**: Web gọi `POST /payments/zalopay/create` -> chuyển sang `/gateway/zalopay` (giao diện QR 15 phút hỗ trợ xác nhận sandbox `POST /payments/zalopay/confirm` hoặc chờ IPN `POST /payments/zalopay/callback` xác thực HMAC-SHA256 `key2` trong lúc Web poll `GET /orders/:id`). Khi đang hiện QR (`PENDING`), khách hàng có thể chọn **"Hủy đơn & Hoàn kho"** (`PENDING -> CANCELLED`) qua `PATCH /orders/:id/status`.
 * **Nhánh Mock (`POST /payments`)**: Gửi kèm `Idempotency-Key` cho phương thức Thẻ / VietQR / Apple Pay; Backend xử lý và trả HTTP `201` với trạng thái `PAID` hoặc `PAYMENT_FAILED` (trạng thái `PAYMENT_FAILED` chỉ phát sinh ở nhánh Mock Payment).
 * **Khi `PAID`**: Cập nhật CAS `Order -> PAID`, tạo bản ghi `Payment(SUCCESS)`, xóa giỏ hàng và chuyển sang `/orders/:id`. Điểm Hạt Vàng **chưa cộng ở bước `PAID`** (UI hiển thị thông điệp *"Nhận +X Hạt Vàng khi đơn hoàn tất"*).
-* **Khi `PAYMENT_FAILED` / Hủy / Hết hạn 5 phút (300s)**:
-  * Đơn `PAYMENT_FAILED` **không hoàn kho ngay** mà giữ kho BOM trong phạm vi TTL **5 phút (300s)** để khách thử lại (`PAYMENT_FAILED -> PENDING`) hoặc bấm hủy đơn trên `/checkout`.
+* **Khi `PAYMENT_FAILED` / Hủy / Hết hạn 15 phút (900s)**:
+  * Đơn `PAYMENT_FAILED` **không hoàn kho ngay** mà giữ kho BOM trong phạm vi TTL **15 phút (900s)** để khách thử lại (`PAYMENT_FAILED -> PENDING`) hoặc bấm hủy đơn trên `/checkout`.
   * Khách hàng **chỉ được tự hủy** đơn ở trạng thái `PENDING` hoặc `PAYMENT_FAILED` qua `PATCH /orders/:id/status` (không thể tự hủy đơn `PAID`). Với `DELETE /orders/:id`, chỉ **chủ đơn hoặc `ADMIN`** mới có quyền xóa đơn `PENDING` / `PAYMENT_FAILED` / `CANCELLED` (`STAFF` nhận `403 Forbidden`).
-  * Quá **5 phút (300s)** TTL, `ExpireOrdersJob` (`@Cron('*/1 * * * *')`) chuyển đơn sang `CANCELLED`, tự động hoàn kho BOM (`InventoryLog` loại `CANCEL_REFUND`) và hoàn lại lượt Voucher (`refundOrderResources`).
+  * Quá **15 phút (900s)** TTL, `ExpireOrdersJob` (`@Cron('*/1 * * * *')`) chuyển đơn sang `CANCELLED`, tự động hoàn kho BOM (`InventoryLog` loại `CANCEL_REFUND`) và hoàn lại lượt Voucher (`refundOrderResources`).
 
 ### Giai đoạn 4: Theo dõi Real-time & Pha chế KDS (`/orders/:id` & `/staff`)
 * **Theo dõi phía Khách hàng (`/orders/:id`)**: Hook `useOrderPolling` polling `GET /orders/:id` mỗi **5 giây** (`5000ms`), hiển thị thanh tiến trình **3 bước** (`Đã thanh toán` -> `Đang pha chế` -> `Sẵn sàng lấy`; chuyển `COMPLETED` hiển thị hoàn thành).

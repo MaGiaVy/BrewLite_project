@@ -117,6 +117,7 @@ function readStoredUser(): AuthSession['user'] {
   return null;
 }
 
+// Màn hình pha chế Barista KDS: phân quyền STAFF/ADMIN, polling hàng đợi 3s, cảnh báo tồn kho và báo hết món (86)
 export default function StaffBaristaKdsPage() {
   const router = useRouter();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
@@ -157,7 +158,7 @@ export default function StaffBaristaKdsPage() {
     };
   }, []);
 
-  // 1. Role Guard: only STAFF and ADMIN
+  // 1. Bảo vệ phân quyền phía client: chỉ cho phép vai trò STAFF và ADMIN truy cập KDS
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const user = readStoredUser();
@@ -170,7 +171,7 @@ export default function StaffBaristaKdsPage() {
     }
   }, [router]);
 
-  // 2. Barista Queue Polling Hook (only starts once authorized)
+  // 2. Polling hàng đợi Barista KDS mỗi 3 giây (GET /orders/barista/queue) và chuyển trạng thái (PATCH /orders/:id/status)
   const { orders, error, pendingId, transition } = useBaristaQueue(3000, authorized === true);
   const initialOrdersRef = useRef<StaffOrder[]>(orders);
 
@@ -194,9 +195,10 @@ export default function StaffBaristaKdsPage() {
     hasLoadedQueueOnceRef.current = nextHasLoadedOnce;
   }, [authorized, orders, soundEnabled, showToast]);
 
-  // 3. Low stock & products polling (inventory ingredients + /products for 86 control)
+  // 3. Tải danh sách món ăn/đồ uống và cảnh báo nguyên liệu sắp hết (polling mỗi 15 giây)
   const fetchProducts = useCallback(async () => {
     try {
+      // Lấy danh sách món hiện tại cho bảng điều khiển báo hết món 86 (GET /products)
       const res = await apiClient('/products', { cache: 'no-store' });
       if (!res.ok) return;
       const payload = await res.json();
@@ -236,6 +238,7 @@ export default function StaffBaristaKdsPage() {
 
     const fetchInventory = async () => {
       try {
+        // Kiểm tra tồn kho nguyên liệu sắp hết hoặc hết kho để hiện banner cảnh báo (GET /inventory/ingredients)
         const res = await apiClient('/inventory/ingredients', { cache: 'no-store' });
         if (!res.ok) {
           if (active) setInventoryError('Không thể kiểm tra cảnh báo tồn kho nguyên liệu');
@@ -269,12 +272,14 @@ export default function StaffBaristaKdsPage() {
     };
   }, [authorized, fetchProducts]);
 
+  // Bật/tắt trạng thái báo hết món thủ công (86) cho một sản phẩm trên quầy Barista
   const handleToggleSoldOut = async (product: StaffProductItem) => {
     if (busyProductId !== null) return;
     const nextSoldOut = !product.isSoldOutManual;
     setBusyProductId(product.id);
     setSoldOutError(null);
     try {
+      // Cập nhật trạng thái tạm hết món 86 (PATCH /products/:id/sold-out)
       const res = await apiClient(`/products/${product.id}/sold-out`, {
         method: 'PATCH',
         body: JSON.stringify({ isSoldOutManual: nextSoldOut }),
@@ -346,7 +351,7 @@ export default function StaffBaristaKdsPage() {
     [products],
   );
 
-  // 5. Actions
+  // 5. Xử lý chuyển bước pha chế đơn hàng (PAID -> PREPARING -> READY -> COMPLETED)
   const handleAction = (
     order: StaffOrder,
     next: 'PREPARING' | 'READY' | 'COMPLETED',
@@ -363,6 +368,7 @@ export default function StaffBaristaKdsPage() {
     transition(order.id, next);
   };
 
+  // Mở hộp thoại xác nhận hủy đơn hàng và hoàn lại tồn kho nguyên liệu BOM
   const handleCancel = (order: StaffOrder) => {
     setConfirmModal({
       order,
@@ -372,6 +378,7 @@ export default function StaffBaristaKdsPage() {
     });
   };
 
+  // Thực thi chuyển trạng thái COMPLETED hoặc CANCELLED sau khi Barista xác nhận trên hộp thoại
   const executeConfirmModal = () => {
     if (!confirmModal) return;
     const { order, next } = confirmModal;

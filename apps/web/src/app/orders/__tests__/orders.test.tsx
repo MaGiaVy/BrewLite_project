@@ -368,4 +368,62 @@ describe('Task T5.1e — Mobile Order History Page (/orders)', () => {
     expect(await screen.findByText('+45')).toBeTruthy();
     expect(screen.getByText(/Hạt Vàng \(\+50 dự kiến\)/i)).toBeTruthy();
   });
+
+  it('deletes a single CANCELLED order via DELETE /orders/:id and preserves it on error', async () => {
+    let shouldFail = true;
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/orders/701') && init?.method === 'DELETE') {
+        if (shouldFail) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ message: 'Không thể xóa đơn hàng lúc này' }),
+              { status: 400, headers: { 'Content-Type': 'application/json' } },
+            ),
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ success: true, message: 'Đã xóa đơn hàng #701' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 701,
+                status: 'CANCELLED',
+                totalAmount: 35000,
+                createdAt: new Date().toISOString(),
+                items: [{ productId: 1, name: 'Cold Brew', size: 'M', quantity: 1, unitPrice: 35000 }],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<OrderListPage />);
+    expect(await screen.findByText('#BL-701')).toBeTruthy();
+
+    // 1. Backend rejects -> order remains visible and error toast appears
+    fireEvent.click(screen.getByTitle('Xóa đơn hàng đã hủy'));
+    expect(await screen.findByText(/Không thể xóa đơn hàng lúc này/i)).toBeTruthy();
+    expect(screen.getByText('#BL-701')).toBeTruthy();
+
+    // 2. Backend succeeds -> calls DELETE /orders/701 and removes card
+    shouldFail = false;
+    fireEvent.click(screen.getByTitle('Xóa đơn hàng đã hủy'));
+    await waitFor(() => {
+      expect(screen.queryByText('#BL-701')).toBeNull();
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/orders/701'),
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
 });

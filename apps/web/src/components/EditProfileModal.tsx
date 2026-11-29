@@ -25,6 +25,7 @@ export interface EditProfileModalProps {
   onSuccess?: (message: string) => void;
 }
 
+// Modal chỉnh sửa họ tên, số điện thoại và đổi mật khẩu tài khoản người dùng
 export default function EditProfileModal({
   isOpen,
   onClose,
@@ -65,6 +66,7 @@ export default function EditProfileModal({
 
   if (!isOpen) return null;
 
+  // Kiểm tra dữ liệu hợp lệ và gửi yêu cầu cập nhật hồ sơ / đổi mật khẩu
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -96,6 +98,7 @@ export default function EditProfileModal({
     try {
       const authToken = getAuthToken();
       if (authToken) {
+        // Cập nhật thông tin hồ sơ & đổi mật khẩu (PATCH /auth/profile)
         const res = await apiClient('/auth/profile', {
           method: 'PATCH',
           body: JSON.stringify({

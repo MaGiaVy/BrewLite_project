@@ -146,6 +146,7 @@ function formatSugarLevel(sugar?: string): string {
   return val;
 }
 
+// Trang giỏ hàng: chỉnh sửa món, điều chỉnh số lượng, áp dụng voucher và chuyển sang trang thanh toán
 export default function CartPage() {
   const router = useRouter();
   const {
@@ -180,8 +181,10 @@ export default function CartPage() {
   useEffect(() => {
     setMounted(true);
     let active = true;
+    // Tải danh sách mã khuyến mãi đang hoạt động từ máy chủ (GET /inventory/pricing-config)
     const loadPricingConfig = async () => {
       try {
+        // Lấy cấu hình voucher khả dụng (GET /inventory/pricing-config)
         const res = await fetch(`${API_BASE}/inventory/pricing-config`);
         if (!res.ok) return;
         const data = await res.json();
@@ -255,7 +258,7 @@ export default function CartPage() {
   const finalTotal = Math.max(0, subtotal - discountAmount);
   const loyaltyPoints = Math.floor(finalTotal / 1000);
 
-  // Xử lý áp dụng mã giảm giá
+  // Kiểm tra điều kiện đơn tối thiểu và áp dụng mã giảm giá vào giỏ hàng
   const handleApplyPromo = (codeToApply?: string) => {
     const rawCode = (codeToApply || promoInput).trim().toUpperCase();
     if (!rawCode) return;
@@ -280,7 +283,7 @@ export default function CartPage() {
     setIsVoucherModalOpen(false);
   };
 
-  // Thêm nhanh món bánh gợi ý
+  // Thêm nhanh món bánh gợi ý vào giỏ hàng
   const handleAddSuggested = (s: (typeof SUGGESTED_ITEMS)[0]) => {
     addItem({
       productId: s.id,
@@ -297,19 +300,19 @@ export default function CartPage() {
     });
   };
 
-  // Mở modal sửa món chi tiết chuẩn ProductDetailModal
+  // Mở modal chỉnh sửa tùy biến chi tiết của món trong giỏ
   const handleOpenEdit = (item: CartItem) => {
     setEditingItem(item);
   };
 
-  // Lưu chỉnh sửa món từ ProductEditModal
+  // Lưu thay đổi tùy biến món từ ProductEditModal vào giỏ hàng
   const handleSaveEdit = (updatedData: Partial<CartItem>) => {
     if (!editingItem) return;
     updateCartItem(editingItem.lineId, updatedData);
     setEditingItem(null);
   };
 
-  // Tiến hành thanh toán
+  // Kiểm tra trạng thái đăng nhập trước khi điều hướng sang trang thanh toán (/checkout)
   const handleCheckout = () => {
     const authed = useAuthStore.getState().isAuthenticated && Boolean(getAuthToken());
     if (!authed) {

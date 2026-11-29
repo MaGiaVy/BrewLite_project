@@ -154,6 +154,7 @@ const REDEEM_REWARDS: RedeemReward[] = [
 
 const vnd = (n: number) => `${(n || 0).toLocaleString('vi-VN')} ₫`;
 
+// Trang kho ưu đãi & đổi điểm Hạt Vàng: xem voucher sở hữu, nhập mã thủ công và đổi điểm lấy voucher
 export default function PromotionsPage() {
   const router = useRouter();
   const { items, appliedPromo, setAppliedPromo, getTotalCount } = useCartStore();
@@ -187,11 +188,13 @@ export default function PromotionsPage() {
     quantity: v.quantity ?? 1,
   });
 
+  // Tải danh sách voucher sở hữu của tài khoản hoặc danh sách voucher công khai đang hoạt động
   const fetchUserVouchers = async () => {
     try {
       const token = getAuthToken();
       let mappedUser: PromotionVoucher[] = [];
       if (token) {
+        // Lấy danh sách voucher thuộc sở hữu của người dùng (GET /auth/vouchers)
         const res = await apiClient('/auth/vouchers');
         if (res.ok) {
           const data = await res.json();
@@ -204,6 +207,7 @@ export default function PromotionsPage() {
         return;
       }
 
+      // Lấy danh sách voucher công khai từ cấu hình hệ thống (GET /inventory/pricing-config)
       const cfgRes = await apiClient('/inventory/pricing-config');
       if (cfgRes.ok) {
         const cfgData = await cfgRes.json();
@@ -238,7 +242,7 @@ export default function PromotionsPage() {
     }, 3200);
   };
 
-  // Áp dụng voucher
+  // Áp dụng mã voucher vào giỏ hàng hiện tại và điều hướng sang trang /cart
   const handleApplyVoucher = (code: string) => {
     // Nếu giỏ hàng trống thì bỏ qua, không sử dụng
     if (!items || items.length === 0) {
@@ -252,13 +256,13 @@ export default function PromotionsPage() {
     router.push('/cart');
   };
 
-  // Gỡ voucher
+  // Gỡ mã khuyến mãi đang áp dụng khỏi giỏ hàng
   const handleRemoveVoucher = () => {
     setAppliedPromo(null);
     showToast('success', 'Đã gỡ mã ưu đãi khỏi giỏ hàng.');
   };
 
-  // Nhập mã thủ công
+  // Kiểm tra và áp dụng mã khuyến mãi do người dùng nhập thủ công
   const handleManualApply = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanCode = manualCode.trim().toUpperCase();
@@ -287,7 +291,7 @@ export default function PromotionsPage() {
     showToast('error', `Mã "${cleanCode}" không hợp lệ hoặc đã hết lượt sử dụng.`);
   };
 
-  // Đổi Hạt Vàng
+  // Đổi điểm Hạt Vàng lấy mã voucher ưu đãi và đồng bộ lại số dư điểm
   const handleRedeem = async (reward: RedeemReward) => {
     if (points < reward.pointCost) {
       showToast('error', `Bạn còn thiếu ${reward.pointCost - points} Hạt Vàng để đổi ưu đãi này.`);
@@ -297,6 +301,7 @@ export default function PromotionsPage() {
     const token = getAuthToken();
     if (token) {
       try {
+        // Đổi điểm Hạt Vàng lấy mã voucher (POST /auth/redeem-points)
         const res = await apiClient('/auth/redeem-points', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

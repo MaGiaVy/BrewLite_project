@@ -26,6 +26,7 @@ interface AuthRequest extends Request {
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
+  // Chặn cổng thanh toán giả lập trên Production khi ALLOW_MOCK_PAYMENT=false
   private assertMockPaymentAllowed(): void {
     if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_PAYMENT === 'false') {
       throw new ForbiddenException(
@@ -34,12 +35,14 @@ export class PaymentsController {
     }
   }
 
+  // Chặn xác nhận/hủy ZaloPay Sandbox khi ALLOW_SANDBOX_CONFIRM chưa bật
   private assertSandboxConfirmAllowed(message: string): void {
     if (process.env.ALLOW_SANDBOX_CONFIRM !== 'true') {
       throw new ForbiddenException(message);
     }
   }
 
+  // Xử lý thanh toán qua cổng giả lập kèm Idempotency-Key (POST /payments)
   @UseGuards(JwtAuthGuard)
   @Post()
   processPayment(
@@ -56,6 +59,7 @@ export class PaymentsController {
     );
   }
 
+  // Khởi tạo giao dịch ZaloPay và trả về URL thanh toán (POST /payments/zalopay/create)
   @UseGuards(JwtAuthGuard)
   @Post('zalopay/create')
   @HttpCode(HttpStatus.OK)
@@ -70,12 +74,14 @@ export class PaymentsController {
     );
   }
 
+  // Tiếp nhận Webhook Callback từ ZaloPay xác thực HMAC-SHA256 (POST /payments/zalopay/callback)
   @Post('zalopay/callback')
   @HttpCode(HttpStatus.OK)
   handleZaloPayCallback(@Body() body: { data: string; mac: string; type?: number }) {
     return this.paymentsService.handleZaloPayCallback(body);
   }
 
+  // Tra cứu trạng thái thanh toán ZaloPay của đơn hàng (GET /payments/zalopay/status/:orderId)
   @UseGuards(JwtAuthGuard)
   @Get('zalopay/status/:orderId')
   @HttpCode(HttpStatus.OK)
@@ -92,6 +98,7 @@ export class PaymentsController {
     );
   }
 
+  // Giả lập xác nhận thanh toán ZaloPay Sandbox (POST /payments/zalopay/confirm)
   @UseGuards(JwtAuthGuard)
   @Post('zalopay/confirm')
   @HttpCode(HttpStatus.OK)
@@ -117,6 +124,7 @@ export class PaymentsController {
     );
   }
 
+  // Hủy giao dịch ZaloPay Sandbox và hoàn kho (POST /payments/zalopay/cancel)
   @UseGuards(JwtAuthGuard)
   @Post('zalopay/cancel')
   @HttpCode(HttpStatus.OK)

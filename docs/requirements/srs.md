@@ -30,7 +30,7 @@
 | **v4.4** | 12/11/2026 | Mã Gia Vỹ & Nhóm | Đồng bộ hóa Wave 1+2 Monorepo (`apps/api`, `apps/web`): cập nhật đường dẫn `/staff`, endpoint voucher/pricing, `state-machine.helper.ts` và liên kết `docs/api/openapi.yaml`. |
 | **v4.5** | 15/11/2026 | Nhóm BrewLite | Kiểm toán (Audit) đồng bộ 100% với mã nguồn thực tế: hiệu chỉnh route `/products/[id]`, ngưỡng Cart (`20`/`50`), đường/đá/topping, JWT `{ sub, email, role, tokenVersion }`, chính sách hủy `PAID` (`STAFF`/`ADMIN`), máy trạng thái `ALLOWED_TRANSITIONS`, bảng voucher/điểm thực tế (`DiscountCode`/`VOUCHER_CATALOG`), `GET /health` và số liệu test log (`27` Jest + `19` Vitest + `2` Playwright E2E). |
 | **v4.6** | 15/11/2026 | Nhóm BrewLite | Đồng bộ PR #49 (`e80b843`) & Admin UI hiện hành: tích điểm Hạt Vàng chuyển sang trạng thái `COMPLETED` (không cộng/thu hồi tại `PAID`), `DELETE /orders/:id` chỉ cho chủ đơn/`ADMIN` (`STAFF` nhận `403`, vẫn hủy `PAID` qua `PATCH /orders/:id/status`), `POST /orders` bắt buộc sản phẩm/size có `Recipe` (`requireRecipeForEachItem`) & Admin UI hỗ trợ nhiều dòng nguyên liệu theo size (`ALL`/`S`/`M`/`L`), chuẩn hóa `DiscountCode` 1 đơn/user & lọc mã `isActive: false`, `PATCH /auth/profile` cấp `accessToken` mới khi đổi mật khẩu, `normalizeIdempotencyKey`, `@NoUnsafeHtml()`/`@Matches(/\S/)` và cứng hóa ZaloPay. |
-| **v4.7** | 17/11/2026 | Nhóm BrewLite | Đồng bộ TTL hết hạn đơn thống nhất **5 phút (300 giây)** (giữ nguyên 0% VAT); chuẩn hóa Order State Machine (`PAYMENT_FAILED -> PENDING \| CANCELLED`, bỏ nhánh tắt `PAID`, ghi chú đơn `0đ` đi thẳng `PAID` và nút Hủy trên `/gateway/zalopay` + `/checkout` gọi `PATCH /orders/:id/status`); mở rộng bảng Use Case (`UC-09a`/`UC-09b`, `UC-18..UC-23`); làm rõ UI thanh tiến trình 3 bước chính trên vòng đời 5 bước / 7 trạng thái; cập nhật số liệu kiểm thử thực tế đạt **100% PASS (0 skip, 0 fail)**: **48/48 Unit+Int Suites / 554/554 Tests** (`28/28` API Jest suites / `414/414` tests gồm PostgreSQL thật + `20/20` Web Vitest files / `140/140` tests) + **2/2 Playwright E2E tests**. |
+| **v4.7** | 17/11/2026 | Nhóm BrewLite | Đồng bộ TTL hết hạn đơn thống nhất **15 phút (900 giây)** (giữ nguyên 0% VAT); chuẩn hóa Order State Machine (`PAYMENT_FAILED -> PENDING \| CANCELLED`, bỏ nhánh tắt `PAID`, ghi chú đơn `0đ` đi thẳng `PAID` và nút Hủy trên `/gateway/zalopay` + `/checkout` gọi `PATCH /orders/:id/status`); mở rộng bảng Use Case (`UC-09a`/`UC-09b`, `UC-18..UC-23`); làm rõ UI thanh tiến trình 3 bước chính trên vòng đời 5 bước / 7 trạng thái; cập nhật số liệu kiểm thử thực tế đạt **100% PASS (0 skip, 0 fail)**: **48/48 Unit+Int Suites / 554/554 Tests** (`28/28` API Jest suites / `414/414` tests gồm PostgreSQL thật + `20/20` Web Vitest files / `140/140` tests) + **2/2 Playwright E2E tests**. |
 
 ---
 
@@ -56,7 +56,7 @@ Hệ thống quản lý định danh người dùng qua cơ chế **Stateless JW
 | :--- | :--- | :--- |
 | **MUST HAVE**<br>*(Bắt buộc cốt lõi)* | Các chức năng sống còn bắt buộc phải hoàn thành 100% để tạo thành sản phẩm khả dụng tối thiểu (MVP). | `FR-01` (Duyệt Menu), `FR-02` (Cá nhân hóa món), `FR-03` (Giỏ hàng), `FR-04` (Xác thực JWT/RBAC), `FR-05` (Đặt đơn & Optimistic Lock), `FR-06` (Thanh toán ZaloPay/Mock & Idempotency), `FR-07` (Voucher & Loyalty Point), `FR-08` (Theo dõi đơn thời gian thực) |
 | **SHOULD HAVE**<br>*(Nên có / Quan trọng)* | Các chức năng mở rộng gia tăng trải nghiệm người dùng và tối ưu vận hành đã được hiện thực hoàn chỉnh 100% trong dự án. | `FR-09` (Staff KDS Pha chế quầy Bar), `FR-10` (Admin Menu, Kho & Định mức BOM Recipe), `FR-13` (Hủy Đơn Hàng & Hoàn Tồn Kho — tương ứng `UC-11`) |
-| **COULD HAVE**<br>*(Có thể làm thêm)* | Các tính năng nâng cao hữu ích hỗ trợ tự động hóa hệ thống và nâng cao trải nghiệm tra cứu món. | `FR-11` (Scheduled Job tự động hủy đơn PENDING quá hạn sau 5 phút (300 giây)), `FR-12` (Tìm kiếm & Bộ lọc thực đơn nâng cao theo danh mục) |
+| **COULD HAVE**<br>*(Có thể làm thêm)* | Các tính năng nâng cao hữu ích hỗ trợ tự động hóa hệ thống và nâng cao trải nghiệm tra cứu món. | `FR-11` (Scheduled Job tự động hủy đơn PENDING quá hạn sau 15 phút (900 giây)), `FR-12` (Tìm kiếm & Bộ lọc thực đơn nâng cao theo danh mục) |
 | **WON'T HAVE**<br>*(Chưa làm đợt này)* | Các phạm vi ngoại biên không thuộc khuôn khổ bài tập lớn Assignment 2. | Đấu nối cổng thanh toán ngân hàng thật có hợp đồng merchant pháp nhân, tích hợp thông báo đẩy native FCM di động, giao hàng tận nơi (Delivery). |
 
 ---
@@ -194,7 +194,7 @@ Mỗi yêu cầu chức năng được chuẩn hóa mã định danh `FR-xx`, đ
   - [x] **AC-05.1:** Đơn hàng tạo thành công có trạng thái `PENDING` (hoặc `PAID` nếu tổng tiền `0đ`) và tổng tiền khớp 100% với giá trị tính tại server (0% VAT).
   - [x] **AC-05.2:** Nếu sản phẩm/size chưa có công thức pha chế (`Recipe`) hoặc nguyên liệu bắt buộc (`isRequiredForSale = true`) không đủ pha chế, API trả `400 Bad Request` (`BadRequestException`), không tạo đơn rác.
   - [x] **AC-05.3:** Nếu có 2 tiến trình đồng thời tranh chấp tồn kho cuối cùng hoặc thay đổi trạng thái cùng một đơn hàng, hệ thống đảm bảo Zero Overselling (trả `409 Conflict` khi đụng độ `version` vượt ngưỡng retry hoặc `400 Bad Request` nếu giao dịch sau thấy tồn kho đã về `0`).
-  - [x] **AC-05.4:** Đơn hàng ở trạng thái `PENDING` hoặc `PAYMENT_FAILED` quá **5 phút (300 giây)** mà chưa thanh toán sẽ bị từ chối xử lý khi gửi lệnh thanh toán và tự động hủy bởi `ExpireOrdersJob` (`@Cron('*/1 * * * *')`).
+  - [x] **AC-05.4:** Đơn hàng ở trạng thái `PENDING` hoặc `PAYMENT_FAILED` quá **15 phút (900 giây)** mà chưa thanh toán sẽ bị từ chối xử lý khi gửi lệnh thanh toán và tự động hủy bởi `ExpireOrdersJob` (`@Cron('*/1 * * * *')`).
   - [x] **AC-05.5:** Giới hạn chống spam đơn: Khách hàng có $\ge 5$ đơn chờ xử lý (`PENDING` hoặc `PAYMENT_FAILED`) bị từ chối tạo thêm đơn mới (`400 Bad Request`) cho đến khi hoàn tất thanh toán hoặc hủy đơn cũ. Trùng `Idempotency-Key` khác payload trả `409 Conflict`.
 
 ---
@@ -212,7 +212,7 @@ Mỗi yêu cầu chức năng được chuẩn hóa mã định danh `FR-xx`, đ
   - [x] **AC-06.1:** Màn hình `/checkout` hỗ trợ khởi tạo giao dịch ZaloPay Sandbox (`/gateway/zalopay`), VietQR MB Bank, Thẻ/Apple Pay (`POST /payments`) và xử lý đơn `0đ` trực tiếp.
   - [x] **AC-06.2:** Gửi lại cùng `Idempotency-Key` trả về ngay kết quả giao dịch cũ với cờ `isIdempotent: true`, không tạo bản ghi `Payment` mới hoặc cộng điểm trùng lặp.
   - [x] **AC-06.3:** Khi thanh toán thành công (`PAID`), giỏ hàng được dọn sạch và người dùng được điều hướng sang `/orders/:id` (hoặc `/orders/:id/confirmation`), đồng bộ trạng thái qua polling 4–5s.
-  - [x] **AC-06.4:** Khi kích hoạt kịch bản lỗi (`MOCK_PAYMENT_MODE=failure` hoặc `simulateFailure = true`), đơn hàng chuyển sang `PAYMENT_FAILED` (hoặc giao diện `/checkout` báo lỗi `payment-error` và bảo toàn giỏ hàng), cho phép khách thử lại trong **5 phút (300 giây)**.
+  - [x] **AC-06.4:** Khi kích hoạt kịch bản lỗi (`MOCK_PAYMENT_MODE=failure` hoặc `simulateFailure = true`), đơn hàng chuyển sang `PAYMENT_FAILED` (hoặc giao diện `/checkout` báo lỗi `payment-error` và bảo toàn giỏ hàng), cho phép khách thử lại trong **15 phút (900 giây)**.
   - [x] **AC-06.5:** Phòng chống tấn công IDOR & Kiểm tra quyền sở hữu đơn hàng (Order Ownership): Chỉ chủ sở hữu đơn hàng (`CUSTOMER`) mới được thanh toán; tài khoản khác (kể cả `STAFF`/`ADMIN` cố thanh toán hộ đơn khách) bị từ chối với `403 Forbidden`.
   - [x] **AC-06.6:** Bảo mật môi trường Sandbox & Mock (Fail-Closed): Endpoint `/payments/zalopay/confirm` và `/payments/zalopay/cancel` mặc định trả `403 Forbidden` nếu `ALLOW_SANDBOX_CONFIRM !== 'true'`; `POST /payments` trả `403 Forbidden` khi `NODE_ENV=production && ALLOW_MOCK_PAYMENT==='false'`.
 
@@ -286,10 +286,10 @@ Mỗi yêu cầu chức năng được chuẩn hóa mã định danh `FR-xx`, đ
 * **Độ ưu tiên:** `COULD HAVE`
 * **Tác nhân:** Hệ thống (Background Worker / Cron Task)
 * **Mô tả chi tiết:**
-  * Tiến trình `ExpireOrdersJob` (`@Cron('*/1 * * * *')`) chạy định kỳ mỗi phút tự động quét các đơn hàng ở trạng thái `PENDING` hoặc `PAYMENT_FAILED` đã tồn tại quá **5 phút (300 giây)** mà chưa hoàn tất thanh toán.
+  * Tiến trình `ExpireOrdersJob` (`@Cron('*/1 * * * *')`) chạy định kỳ mỗi phút tự động quét các đơn hàng ở trạng thái `PENDING` hoặc `PAYMENT_FAILED` đã tồn tại quá **15 phút (900 giây)** mà chưa hoàn tất thanh toán.
   * Tự động chuyển trạng thái đơn hàng sang `CANCELLED`, hoàn trả nguyên liệu BOM đã giữ chỗ vào bảng `Ingredient` (ghi `InventoryLog`) và hoàn trả `UserVoucher` (nếu đã khấu trừ).
 * **Tiêu chí chấp nhận (Acceptance Criteria):**
-  - [x] **AC-11.1:** Các đơn hàng `PENDING` và `PAYMENT_FAILED` quá **5 phút (300 giây)** tự động chuyển sang trạng thái `CANCELLED`.
+  - [x] **AC-11.1:** Các đơn hàng `PENDING` và `PAYMENT_FAILED` quá **15 phút (900 giây)** tự động chuyển sang trạng thái `CANCELLED`.
   - [x] **AC-11.2:** Các nguyên liệu định mức tương ứng trong kho `Ingredient` và `UserVoucher` (nếu có) được hoàn trả chính xác trong cùng một transaction.
 
 ---
@@ -311,7 +311,7 @@ Mỗi yêu cầu chức năng được chuẩn hóa mã định danh `FR-xx`, đ
 * **Tác nhân:** Khách hàng, Nhân viên quầy (Staff/Admin), Hệ thống
 * **Mô tả chi tiết:**
   * Cho phép khách hàng (`CUSTOMER`) chủ động hủy đơn khi đơn còn ở trạng thái `PENDING` hoặc `PAYMENT_FAILED` qua `PATCH /orders/:id/status` (`{ status: 'CANCELLED' }`) hoặc xóa đơn chưa thanh toán/đã hủy qua `DELETE /orders/:id` (nếu `CANCELLED`/`PAYMENT_FAILED`/`PENDING`). Riêng `DELETE /orders/:id` **chỉ cho phép chủ sở hữu đơn hàng hoặc `ADMIN`** (`STAFF` bị từ chối `403 Forbidden` nếu không phải chủ đơn).
-  * Đối với đơn hàng đã thanh toán (`PAID`), khách hàng **không thể tự hủy** (`400 Bad Request` trên `PATCH /orders/:id/status`, `403 Forbidden` trên `POST /payments/zalopay/cancel`); chỉ `STAFF` hoặc `ADMIN` mới có quyền hủy đơn `PAID` trước khi chuyển sang `PREPARING` thông qua `PATCH /orders/:id/status` (không giới hạn thời gian 5 phút phía Backend).
+  * Đối với đơn hàng đã thanh toán (`PAID`), khách hàng **không thể tự hủy** (`400 Bad Request` trên `PATCH /orders/:id/status`, `403 Forbidden` trên `POST /payments/zalopay/cancel`); chỉ `STAFF` hoặc `ADMIN` mới có quyền hủy đơn `PAID` trước khi chuyển sang `PREPARING` thông qua `PATCH /orders/:id/status` (không giới hạn thời gian 15 phút phía Backend).
   * Mọi thao tác hủy đơn đang giữ kho (`PENDING`, `PAYMENT_FAILED`, `PAID`) đều kích hoạt hoàn trả 100% nguyên liệu BOM về kho `Ingredient` và hoàn trả `UserVoucher` / lượt dùng `DiscountCode` trong Database Transaction an toàn (không thu hồi điểm Hạt Vàng vì điểm chỉ được cộng khi đơn đạt `COMPLETED`).
 * **Tiêu chí chấp nhận (Acceptance Criteria):**
   - [x] **AC-13.1:** Khách hàng hủy đơn ở trạng thái `PENDING` hoặc `PAYMENT_FAILED`: Đơn hàng lập tức chuyển sang `CANCELLED` và giải phóng nguyên liệu giữ chỗ + voucher.
@@ -341,7 +341,7 @@ Dự án áp dụng phương pháp kiểm thử tự động đa tầng trên ha
 | :---: | :--- | :--- | :--- | :--- |
 | **API 1** | `FR-04`, `NFR-02` | Xác thực JWT, RBAC, hồ sơ & đổi Hạt Vàng | `auth-api.spec.ts`, `auth-profile.spec.ts`, `auth.service.spec.ts`, `jwt-secret.spec.ts` | Đã pass trong `apps/api` Jest run |
 | **API 2** | `FR-01`, `FR-02` | Menu thực đơn, tùy chọn BOM & `outOfStockSizes` | `products.controller.spec.ts` | Đã pass trong `apps/api` Jest run |
-| **API 3** | `FR-05`, `FR-11`, `FR-13`, `NFR-03` | Tạo đơn, giữ/hoàn kho BOM, hủy đơn, auto-expire 5p (300s) | `API-T04..T09.spec.ts`, `orders.controller.spec.ts`, `orders.service.spec.ts`, `expire-orders.job.spec.ts` | Đã pass trong `apps/api` Jest run |
+| **API 3** | `FR-05`, `FR-11`, `FR-13`, `NFR-03` | Tạo đơn, giữ/hoàn kho BOM, hủy đơn, auto-expire 15p (900s) | `API-T04..T09.spec.ts`, `orders.controller.spec.ts`, `orders.service.spec.ts`, `expire-orders.job.spec.ts` | Đã pass trong `apps/api` Jest run |
 | **API 4** | `FR-06`, `FR-07`, `NFR-06` | MockGateway, Idempotency-Key & ZaloPay HMAC-SHA256 | `payments.controller.spec.ts`, `payments.service.spec.ts`, `zalopay.service.spec.ts` | Đã pass trong `apps/api` Jest run |
 | **API 5** | `FR-09`, `FR-10`, `NFR-05` | Kho BOM, bao bì, nhân sự, khách hàng, env, CORS, health & audit | `inventory.service.spec.ts`, `inventory-packaging.spec.ts`, `users.service.spec.ts`, `customers.{controller,service}.spec.ts`, `health.controller.spec.ts`, `env.validation.spec.ts`, `cors-origin.helper.spec.ts`, `audit-fixes.spec.ts` | Đã pass trong `apps/api` Jest run |
 | **API INT** | `FR-04..FR-10`, `NFR-02..NFR-06` | Integration test PostgreSQL thật: đồng thời, voucher, RBAC, KDS | `orders-payments.int.spec.ts`, `security-concurrency.int.spec.ts` | Đã pass 15/15 (`TEST_DATABASE_URL` PostgreSQL) |
@@ -364,13 +364,13 @@ Vòng đời đơn hàng trong hệ thống tuân thủ nghiêm ngặt theo đ�
             │             │                                    │
             │    ┌────────┼────────┬────────────────┐          │
             │    │(Đơn 0đ │(Thanh  │(Lỗi / Thất bại)│(Timeout  │
-            │    │ đi     │ toán   │                │ 5p /     │
+            │    │ đi     │ toán   │                │ 15p /    │
             │    │ thẳng) │ OK)    ▼                │ Khách    │
             │    │        │ ┌──────────────┐        │ hủy)     │
             │    │        │ │PAYMENT_FAILED├────────┘          │
             │    │        │ └──────┬───────┘                   │
             │    │        │        │ (Khách hủy /              │
-            │    ▼        ▼        │  Timeout 5p)              │
+            │    ▼        ▼        │  Timeout 15p)             │
             │  ┌──────────────┐    ▼                           │
             │  │     PAID     │  ┌──────────────┐              │
             │  └──────┬───────┘  │  CANCELLED   │◄─────────────┘
@@ -401,7 +401,7 @@ Vòng đời đơn hàng trong hệ thống tuân thủ nghiêm ngặt theo đ�
 
 * **Quy tắc chuyển trạng thái hợp lệ (`ALLOWED_TRANSITIONS` — khớp 100% sơ đồ giảng viên):**
   1. `PENDING` $\rightarrow$ `PAID` | `PAYMENT_FAILED` | `CANCELLED` *(Lưu ý: đơn có `totalAmount === 0đ` sau khi áp voucher sẽ đi thẳng sang `PAID` ngay tại `POST /orders`, không qua `PENDING`)*
-  2. `PAYMENT_FAILED` $\rightarrow$ `PENDING` *(khởi tạo lại thanh toán qua ZaloPay/Mock, bỏ nhánh tắt sang `PAID`)* | `CANCELLED` *(khách hủy hoặc `ExpireOrdersJob` quá 5 phút (300 giây))*
+  2. `PAYMENT_FAILED` $\rightarrow$ `PENDING` *(khởi tạo lại thanh toán qua ZaloPay/Mock, bỏ nhánh tắt sang `PAID`)* | `CANCELLED` *(khách hủy hoặc `ExpireOrdersJob` quá 15 phút (900 giây))*
   3. `PAID` $\rightarrow$ `PREPARING` | `CANCELLED` *(chỉ `STAFF`/`ADMIN` được phép hủy trước khi pha chế)*
   4. `PREPARING` $\rightarrow$ `READY`
   5. `READY` $\rightarrow$ `COMPLETED`

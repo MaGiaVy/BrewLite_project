@@ -56,6 +56,7 @@ export class InventoryController {
     return this.inventoryService.getAllIngredients(isAdmin);
   }
 
+  /** GET /inventory/ingredients — Danh sách tồn kho nguyên vật liệu (ADMIN kèm giá nhập, STAFF ẩn giá nhập) */
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.STAFF)
   @Get('ingredients')

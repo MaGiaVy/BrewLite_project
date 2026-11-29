@@ -16,6 +16,7 @@ const ROOT_ADMIN_EMAIL = 'admin@brewlite.vn';
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
+  // Lấy danh sách toàn bộ tài khoản nhân viên (STAFF) và quản trị viên (ADMIN)
   async getAllStaff() {
     const users = await this.prisma.user.findMany({
       where: {
@@ -40,6 +41,7 @@ export class UsersService {
     return users;
   }
 
+  // Lấy thông tin chi tiết một nhân viên theo ID (loại trừ tài khoản CUSTOMER)
   async getStaffById(id: number) {
     const user = await this.prisma.user.findUnique({
       where: { id },
@@ -60,6 +62,7 @@ export class UsersService {
     return user;
   }
 
+  // Tạo tài khoản nhân viên mới (chỉ cho phép vai trò STAFF để bảo vệ Root Admin)
   async createStaff(
     dto: CreateStaffDto,
     _creator?: { userId?: number; email?: string; role?: Role } | string | number,
@@ -106,6 +109,7 @@ export class UsersService {
     return user;
   }
 
+  // Cập nhật thông tin nhân viên, đổi mật khẩu và tăng tokenVersion khi khóa hoặc đổi quyền
   async updateStaff(
     id: number,
     dto: UpdateStaffDto,
@@ -229,6 +233,7 @@ export class UsersService {
     return updated;
   }
 
+  // Khóa hoặc mở khóa tài khoản nhân viên (chặn tự khóa và khóa Admin, tăng tokenVersion khi khóa)
   async toggleStaffStatus(
     id: number,
     isActive: boolean,
@@ -266,6 +271,7 @@ export class UsersService {
     });
   }
 
+  // Xóa nhân viên khỏi DB (tự động chuyển sang khóa mềm nếu có ràng buộc lịch sử dữ liệu)
   async deleteStaff(id: number, currentAdminId?: number) {
     if (currentAdminId && id === currentAdminId) {
       throw new BadRequestException(

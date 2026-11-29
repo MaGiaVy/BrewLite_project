@@ -1,0 +1,378 @@
+@startuml class_revised
+title MASTER DOMAIN MODEL CLASS DIAGRAM (REVISED) — HỆ THỐNG BREWLITE COFFEE & PASTRY
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 4
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+skinparam nodesep 35
+skinparam ranksep 45
+set namespaceSeparator none
+scale max 3800 width
+
+skinparam class {
+    BackgroundColor #FFFFFF
+    ArrowColor #1E293B
+    BorderColor #1E293B
+    HeaderBackgroundColor #F1F5F9
+}
+
+skinparam enum {
+    BackgroundColor #FFFFFF
+    BorderColor #1E293B
+    HeaderBackgroundColor #F8FAFC
+}
+
+skinparam package {
+    BackgroundColor #FAFAFA
+    BorderColor #94A3B8
+    FontColor #334155
+}
+
+' =========================================================================
+' 1. USER, SPECIALIZATION (RBAC) & LOYALTY
+' =========================================================================
+package "1. Người dùng, Phân quyền (RBAC) & Điểm thưởng" {
+
+    abstract class User {
+        - id: Int <<PK>>
+        - email: String <<Unique>>
+        - passwordHash: String
+        - fullName: String?
+        - phone: String?
+        - position: String?
+        - isActive: Boolean = true
+        - role: Role = CUSTOMER
+        - loyaltyPoints: Int = 0
+        - tokenVersion: Int = 0
+        - createdAt: DateTime
+        + register(email: String, password: String, fullName: String, phone?: String): AuthResult
+        + login(email: String, password: String): AuthResult
+        + getProfile(): UserProfile
+        + updateProfile(fullName?: String, phone?: String): UserProfile
+        + changePassword(oldPass: String, newPass: String): AuthResult
+    }
+
+    class Customer {
+        + placeOrder(items: List<OrderItem>, discountCode?: String, idempotencyKey?: String): Order
+        + applyVoucher(code: String): Float
+        + redeemPoints(points: Int, voucherCode: String): UserVoucher
+        + payOrder(orderId: Int, method: PaymentMethod): Payment
+        + cancelPendingOrder(orderId: Int): Boolean
+        + viewOrderHistory(): List<Order>
+    }
+
+    class Staff {
+        + viewBaristaQueue(): List<Order>
+        + updateBrewingStatus(orderId: Int, nextStatus: OrderStatus): Order
+        + cancelPaidOrder(orderId: Int): Boolean
+        + viewStockLevels(): List<Ingredient>
+        + toggleSoldOut(productId: Int, isSoldOut: Boolean): Product
+    }
+
+    class Admin {
+        + manageProduct(dto: ProductDto): Product
+        + manageIngredient(dto: IngredientDto): Ingredient
+        + restockIngredient(id: Int, addAmount: Float, unitCost?: Float): Ingredient
+        + setIngredientStock(id: Int, stock: Float, note?: String): Ingredient
+        + manageBomRecipe(productId: Int, ingredientId: Int, size: String, amount: Float): Recipe
+        + manageVoucher(dto: VoucherDto): DiscountCode
+        + manageStaffAndCustomers(userId: Int, isActive: Boolean): User
+        + viewDashboardStats(): DashboardReport
+    }
+
+    class UserVoucher {
+        - id: Int <<PK>>
+        - userId: Int <<FK>>
+        - code: String
+        - quantity: Int = 1
+        - discountPercent: Float
+        - minOrderAmount: Float = 0
+        - maxDiscountAmount: Float?
+        - createdAt: DateTime
+        - updatedAt: DateTime
+        + isValidFor(subtotal: Float): Boolean
+        + computeDiscount(subtotal: Float): Float
+    }
+
+    enum Role {
+        CUSTOMER
+        STAFF
+        ADMIN
+    }
+
+    User <|-- Customer
+    User <|-- Staff
+    User <|-- Admin
+    User "1" *-- "0..*" UserVoucher : sở hữu (Cascade)
+    User ..> Role : sử dụng
+}
+
+' =========================================================================
+' 2. CATALOG, BOM & INVENTORY ENGINE
+' =========================================================================
+package "2. Thực đơn, Định lượng BOM & Tồn kho" {
+
+    class Product {
+        - id: Int <<PK>>
+        - name: String
+        - description: String?
+        - imageUrl: String?
+        - basePrice: Float
+        - sizeUpchargeM: Float?
+        - sizeUpchargeL: Float?
+        - category: String = "vietnamese"
+        - tag: String? = "Phổ biến"
+        - isActive: Boolean = true
+        - isSoldOutManual: Boolean = false
+        - createdAt: DateTime
+        - updatedAt: DateTime
+        + getEffectivePrice(size: String, sizePricing: StoreSetting): Float
+        + calculateAvailableServings(): Int
+        + toggleVisibility(isActive: Boolean): Void
+        + toggleSoldOut(manualSoldOut: Boolean): Void
+    }
+
+    class Ingredient {
+        - id: Int <<PK>>
+        - code: String <<Unique>>
+        - name: String
+        - unit: String
+        - stock: Float = 0
+        - minThreshold: Float = 100
+        - costPerUnit: Float = 0
+        - type: String = "INGREDIENT"
+        - isRequiredForSale: Boolean = true
+        - version: Int = 0 <<OptimisticLock>>
+        - createdAt: DateTime
+        - updatedAt: DateTime
+        + getStockStatus(): String
+        + deductAtomic(amount: Float, expectedVersion: Int): Boolean
+        + restock(addAmount: Float, unitCost?: Float): Void
+        + adjustStock(newStock: Float): Void
+    }
+
+    class Recipe {
+        - id: Int <<PK>>
+        - productId: Int <<FK>>
+        - ingredientId: Int <<FK>>
+        - size: String = "ALL"
+        - amount: Float
+        + calculateLineCost(): Float
+    }
+
+    class ToppingRecipe {
+        - id: Int <<PK>>
+        - toppingId: String
+        - toppingName: String
+        - subtext: String?
+        - price: Float = 8000
+        - isActive: Boolean = true
+        - ingredientId: Int <<FK>>
+        - amount: Float
+        + calculateLineCost(): Float
+    }
+
+    class InventoryLog {
+        - id: Int <<PK>>
+        - ingredientId: Int <<FK>>
+        - ingredientName: String
+        - unit: String
+        - type: String = "RESTOCK"
+        - changeAmount: Float
+        - previousStock: Float
+        - newStock: Float
+        - unitCost: Float = 0
+        - totalCost: Float = 0
+        - note: String?
+        - performedBy: String?
+        - createdAt: DateTime
+        + recordAuditLog(): Void
+    }
+
+    class StoreSetting {
+        - key: String <<PK>>
+        - value: String
+        - description: String?
+        - updatedAt: DateTime
+        + getGlobalSizePricing(): Map<String, Float>
+        + updateSizePricing(sizeS: Float, sizeM: Float, sizeL: Float): Void
+    }
+
+    Product "1" *-- "0..*" Recipe : định nghĩa BOM (Cascade)
+    Ingredient "1" <-- "0..*" Recipe : tiêu thụ (Cascade)
+    Ingredient "1" <-- "0..*" ToppingRecipe : tiêu thụ (Cascade)
+    Ingredient "1" *-- "0..*" InventoryLog : nhật ký kho (Restrict)
+    Product ..> StoreSetting : phụ thu size S/M/L
+}
+
+' =========================================================================
+' 3. ORDERS, VOUCHERS & PAYMENTS
+' =========================================================================
+package "3. Đơn hàng, Mã giảm giá & Thanh toán" {
+
+    class Order {
+        - id: Int <<PK>>
+        - userId: Int? <<FK>>
+        - status: OrderStatus = PENDING
+        - totalAmount: Float
+        - discountCode: String?
+        - discountAmount: Float = 0
+        - voucherDeducted: Boolean = false
+        - voucherDiscountPercent: Float?
+        - voucherMinOrderAmount: Float?
+        - voucherMaxDiscountAmount: Float?
+        - version: Int = 0 <<OptimisticLock>>
+        - idempotencyKey: String?
+        - idempotencyPayload: String?
+        - staffId: Int?
+        - staffName: String?
+        - createdAt: DateTime
+        - updatedAt: DateTime
+        + calculateFinalTotal(): Float
+        + assertTransition(nextStatus: OrderStatus): Void
+        + markPaidCAS(): Boolean
+        + cancelAndRefund(): Boolean
+    }
+
+    class OrderItem {
+        - id: Int <<PK>>
+        - orderId: Int <<FK>>
+        - productId: Int
+        - productName: String
+        - size: String
+        - sugarLevel: String? = "100%"
+        - iceLevel: String? = "100%"
+        - temperature: String? = "COLD"
+        - notes: String?
+        - toppings: List<String>
+        - quantity: Int
+        - unitPrice: Float
+        + calculateLineTotal(): Float
+    }
+
+    class DiscountCode {
+        - id: Int <<PK>>
+        - code: String <<Unique>>
+        - description: String?
+        - discountPercent: Float
+        - minOrderAmount: Float = 0
+        - maxDiscountAmount: Float?
+        - isActive: Boolean = true
+        - usageCount: Int = 0
+        - createdAt: DateTime
+        - updatedAt: DateTime
+        + isValidFor(subtotal: Float): Boolean
+        + computeDiscount(subtotal: Float): Float
+        + incrementUsage(): Void
+    }
+
+    class Payment {
+        - id: Int <<PK>>
+        - orderId: Int <<FK>>
+        - idempotencyKey: String? <<Unique>>
+        - amount: Float
+        - method: PaymentMethod
+        - status: PaymentStatus
+        - createdAt: DateTime
+        + markSuccess(): Void
+        + markFailed(): Void
+    }
+
+    enum OrderStatus {
+        PENDING
+        PAID
+        PREPARING
+        READY
+        COMPLETED
+        PAYMENT_FAILED
+        CANCELLED
+    }
+
+    enum PaymentMethod {
+        EWALLET
+        BANK_CARD
+    }
+
+    enum PaymentStatus {
+        PENDING
+        SUCCESS
+        FAILED
+    }
+
+    Order "1" *-- "1..*" OrderItem : gồm các món (Cascade)
+    Order "1" *-- "0..*" Payment : thanh toán bởi (Restrict)
+    Order ..> DiscountCode : áp dụng mã
+    Order ..> OrderStatus : trạng thái
+    Payment ..> PaymentMethod : phương thức
+    Payment ..> PaymentStatus : kết quả
+}
+
+' =========================================================================
+' 4. DOMAIN & INFRASTRUCTURE SERVICES
+' =========================================================================
+package "4. Dịch vụ Hạ tầng & Nghiệp vụ cốt lõi (Domain Services)" {
+
+    class JwtAuthService <<service>> {
+        - jwtSecret: String
+        - expiresIn: String = "7d"
+        + signToken(payload: JwtPayload): String
+        + validateToken(payload: JwtPayload): JwtUserPayload
+        + enforceRoles(userRole: Role, requiredRoles: List<Role>): Boolean
+    }
+
+    class BomInventoryEngine <<service>> {
+        + computeRequiredIngredients(items: List<OrderItem>): List<RequiredIngredient>
+        + deductBomWithOptimisticLock(items: List<OrderItem>): Void
+        + refundOrderResources(order: Order, notePrefix: String): Void
+    }
+
+    class ZaloPayService <<service>> {
+        - appId: Int
+        - key1: String
+        - key2: String
+        - createEndpoint: String
+        - queryEndpoint: String
+        + generateAppTransId(orderId: Int): String
+        + computeCreateOrderMac(params: Map): String
+        + createOrder(orderId: Int, amount: Float): ZaloPayOrderResponse
+        + verifyCallback(dataStr: String, requestMac: String): Boolean
+        + queryStatus(appTransId: String): ZaloPayQueryResult
+    }
+
+    class MockGatewayService <<service>> {
+        + charge(amount: Float, method: PaymentMethod, simulateFailure?: Boolean): GatewayResult
+    }
+
+    class ExpireOrdersJob <<service>> {
+        - ttlMinutes: Int = 15
+        + handleExpiredOrders(): Void
+        + expirePendingOrders(): Int
+    }
+
+    ' Xếp gọn các Service thành 2 hàng để không kéo dài chiều ngang
+    JwtAuthService -[hidden]down-> ZaloPayService
+    BomInventoryEngine -[hidden]down-> MockGatewayService
+    ZaloPayService -[hidden]right-> MockGatewayService
+    MockGatewayService -[hidden]right-> ExpireOrdersJob
+}
+
+' =========================================================================
+' CROSS-PACKAGE RELATIONSHIPS & LAYOUT (2x2 GRID, ZERO CLIPPING)
+' =========================================================================
+Customer "0..1" --> "0..*" Order : đặt đơn
+OrderItem ..> Product : snapshot productId
+User ..> JwtAuthService : xác thực JWT & tokenVersion
+Order ..> BomInventoryEngine : giữ & hoàn kho BOM
+Payment ..> ZaloPayService : tích hợp ZaloPay v2 (KEY1/KEY2)
+Payment ..> MockGatewayService : thanh toán mô phỏng
+ExpireOrdersJob ..> Order : tự hủy quá hạn >15p
+ExpireOrdersJob ..> BomInventoryEngine : hoàn kho tự động
+
+' Ép bố cục 2 tầng (Tầng trên: 1 + 2 | Tầng dưới: 3 + 4) để ảnh cân đối, không bị cắt >4096px
+UserVoucher -[hidden]down-> Order
+InventoryLog -[hidden]down-> JwtAuthService
+
+@enduml

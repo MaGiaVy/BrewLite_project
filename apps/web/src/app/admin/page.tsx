@@ -77,6 +77,7 @@ async function readApiError(res: Response, fallback: string): Promise<string> {
   return `${fallback} (HTTP ${res.status})`;
 }
 
+// Cổng quản trị Admin Portal: thống kê doanh thu/lợi nhuận, quản lý thực đơn, nhập kho BOM, nhân viên, khách hàng và voucher
 export default function AdminPortalPage() {
   const router = useRouter();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
@@ -141,7 +142,7 @@ export default function AdminPortalPage() {
     };
   }, []);
 
-  // 1. Role Guard: Only ADMIN
+  // 1. Bảo vệ phân quyền phía client: chỉ cho phép tài khoản ADMIN truy cập cổng quản trị
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const user = readStoredUser();
@@ -153,7 +154,7 @@ export default function AdminPortalPage() {
     }
   }, [router]);
 
-  // 2. Fetch live data from backend APIs
+  // 2. Tải đồng thời toàn bộ dữ liệu quản trị từ Backend API
   useEffect(() => {
     if (!authorized) return;
     let active = true;
@@ -161,13 +162,21 @@ export default function AdminPortalPage() {
     const fetchAllData = async () => {
       let hasFailure = false;
       try {
+        // Gọi song song 7 API dữ liệu quản trị (sản phẩm, kho nguyên liệu, đơn hàng, nhân viên, khách hàng, thống kê, voucher)
         const [pRes, iRes, oRes, sRes, cRes, dRes, vRes] = await Promise.all([
+          // Danh sách toàn bộ món kể cả món tạm ẩn (GET /products?includeInactive=true)
           apiClient('/products?includeInactive=true', { cache: 'no-store' }),
+          // Danh sách nguyên liệu tồn kho BOM (GET /inventory/ingredients)
           apiClient('/inventory/ingredients', { cache: 'no-store' }),
+          // Danh sách đơn hàng toàn cửa hàng (GET /orders)
           apiClient('/orders', { cache: 'no-store' }),
+          // Danh sách tài khoản nhân viên (GET /staff)
           apiClient('/staff', { cache: 'no-store' }),
+          // Danh sách khách hàng thành viên (GET /admin/customers)
           apiClient('/admin/customers', { cache: 'no-store' }),
+          // Thống kê doanh thu, lợi nhuận gộp và biểu đồ đơn hàng (GET /inventory/dashboard)
           apiClient('/inventory/dashboard', { cache: 'no-store' }),
+          // Danh sách mã giảm giá voucher (GET /inventory/vouchers)
           apiClient('/inventory/vouchers', { cache: 'no-store' }),
         ]);
 
@@ -275,7 +284,7 @@ export default function AdminPortalPage() {
     };
   }, [authorized]);
 
-  // Toggle Product Selling status (PATCH /products/:id/visibility)
+  // Bật/tắt trạng thái mở bán món trên thực đơn (PATCH /products/:id/visibility)
   const handleToggleProduct = async (id: number, currentActive: boolean) => {
     const next = !currentActive;
     const prevSnapshot = products;
@@ -286,6 +295,7 @@ export default function AdminPortalPage() {
     );
 
     try {
+      // Cập nhật hiển thị mở bán / tạm ngưng món (PATCH /products/:id/visibility)
       const res = await apiClient(`/products/${id}/visibility`, {
         method: 'PATCH',
         body: JSON.stringify({ isActive: next, isSoldOutManual: !next }),
@@ -309,7 +319,7 @@ export default function AdminPortalPage() {
     }
   };
 
-  // Quick Stock In (PATCH /inventory/ingredients/:id/restock)
+  // Nhập thêm số lượng nguyên liệu vào kho BOM (PATCH /inventory/ingredients/:id/restock)
   const handleQuickStockIn = async (ingId: number, amount: number): Promise<boolean> => {
     if (!ingId || !Number.isFinite(amount) || amount < 0.1) {
       showToast('Số lượng nhập kho phải từ 0.1 trở lên', 'error');
@@ -330,6 +340,7 @@ export default function AdminPortalPage() {
     );
 
     try {
+      // Cộng thêm tồn kho nguyên liệu BOM (PATCH /inventory/ingredients/:id/restock)
       const res = await apiClient(`/inventory/ingredients/${ingId}/restock`, {
         method: 'PATCH',
         body: JSON.stringify({ addAmount: amount }),
@@ -357,7 +368,7 @@ export default function AdminPortalPage() {
     }
   };
 
-  // Toggle Staff status (PATCH /staff/:id/status)
+  // Kích hoạt hoặc khóa tài khoản nhân viên (PATCH /staff/:id/status)
   const handleToggleStaff = async (staffId: number, currentActive: boolean) => {
     const next = !currentActive;
     const prevSnapshot = staffList;
@@ -366,6 +377,7 @@ export default function AdminPortalPage() {
     );
 
     try {
+      // Cập nhật trạng thái hoạt động của nhân viên (PATCH /staff/:id/status)
       const res = await apiClient(`/staff/${staffId}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ isActive: next }),
@@ -385,7 +397,7 @@ export default function AdminPortalPage() {
     }
   };
 
-  // Toggle Customer status (PATCH /admin/customers/:id/status)
+  // Mở khóa hoặc khóa tài khoản khách hàng (PATCH /admin/customers/:id/status)
   const handleToggleCustomer = async (customerId: number, currentActive: boolean) => {
     const next = !currentActive;
     const prevSnapshot = customerList;
@@ -394,6 +406,7 @@ export default function AdminPortalPage() {
     );
 
     try {
+      // Cập nhật trạng thái hoạt động của khách hàng (PATCH /admin/customers/:id/status)
       const res = await apiClient(`/admin/customers/${customerId}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ isActive: next }),
@@ -413,7 +426,7 @@ export default function AdminPortalPage() {
     }
   };
 
-  // Toggle Voucher status (PATCH /inventory/vouchers/:id)
+  // Bật/tắt hiệu lực mã giảm giá voucher (PATCH /inventory/vouchers/:id)
   const handleToggleVoucher = async (voucherId: number, currentActive: boolean) => {
     const next = !currentActive;
     const prevSnapshot = voucherList;
@@ -422,6 +435,7 @@ export default function AdminPortalPage() {
     );
 
     try {
+      // Cập nhật trạng thái kích hoạt mã voucher (PATCH /inventory/vouchers/:id)
       const res = await apiClient(`/inventory/vouchers/${voucherId}`, {
         method: 'PATCH',
         body: JSON.stringify({ isActive: next }),
@@ -447,7 +461,7 @@ export default function AdminPortalPage() {
     }
   };
 
-  // Submit: Create Product (POST /products)
+  // Tạo món mới vào thực đơn kèm lưu công thức định lượng BOM (POST /products & POST /inventory/recipes)
   const handleSubmitProduct = async () => {
     const trimmedName = sheetName.trim();
     if (!trimmedName) {
@@ -475,6 +489,7 @@ export default function AdminPortalPage() {
 
     setIsSubmitting(true);
     try {
+      // Tạo sản phẩm mới vào thực đơn (POST /products)
       const res = await apiClient('/products', {
         method: 'POST',
         body: JSON.stringify({
@@ -497,6 +512,7 @@ export default function AdminPortalPage() {
       setActiveSheet(null);
 
       for (const row of recipeRows) {
+        // Lưu định lượng nguyên liệu công thức BOM cho món mới (POST /inventory/recipes)
         const recipeRes = await apiClient('/inventory/recipes', {
           method: 'POST',
           body: JSON.stringify({ productId: created.id, ...row }),
@@ -515,7 +531,7 @@ export default function AdminPortalPage() {
     }
   };
 
-  // Submit: Create Staff (POST /staff)
+  // Tạo tài khoản nhân viên pha chế mới (POST /staff)
   const handleSubmitStaff = async () => {
     const fullName = sheetStaffName.trim();
     const email = sheetStaffEmail.trim();
@@ -536,6 +552,7 @@ export default function AdminPortalPage() {
 
     setIsSubmitting(true);
     try {
+      // Tạo tài khoản nhân viên mới (POST /staff)
       const res = await apiClient('/staff', {
         method: 'POST',
         body: JSON.stringify({
@@ -565,7 +582,7 @@ export default function AdminPortalPage() {
     }
   };
 
-  // Submit: Create Voucher (POST /inventory/vouchers)
+  // Tạo mã voucher khuyến mãi mới (POST /inventory/vouchers)
   const handleSubmitVoucher = async () => {
     const code = sheetVoucherCode.trim().toUpperCase().replace(/\s+/g, '');
     const discountPercent = Number(sheetVoucherPercent);
@@ -583,6 +600,7 @@ export default function AdminPortalPage() {
 
     setIsSubmitting(true);
     try {
+      // Tạo mã giảm giá voucher mới (POST /inventory/vouchers)
       const res = await apiClient('/inventory/vouchers', {
         method: 'POST',
         body: JSON.stringify({

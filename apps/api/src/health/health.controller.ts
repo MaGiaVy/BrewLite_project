@@ -10,6 +10,7 @@ export interface HealthResponse {
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Kiểm tra tình trạng hoạt động của API và kết nối cơ sở dữ liệu (GET /health)
   @Get()
   async check(): Promise<HealthResponse> {
     try {

@@ -5,6 +5,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 export { AUTH_STORAGE_KEY };
 export const SESSION_ROLE_COOKIE = 'brewlite_session_role';
 
+// Đồng bộ cookie vai trò phiên đăng nhập để Next.js middleware phân quyền tuyến đường
 export function syncSessionRoleCookie(role?: User['role'] | string | null): void {
   if (typeof document === 'undefined') return;
   if (role === 'CUSTOMER' || role === 'STAFF' || role === 'ADMIN') {
@@ -14,6 +15,7 @@ export function syncSessionRoleCookie(role?: User['role'] | string | null): void
   document.cookie = `${SESSION_ROLE_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`;
 }
 
+// Xóa cookie vai trò khi đăng xuất hoặc hết hạn phiên đăng nhập
 export function clearSessionRoleCookie(): void {
   if (typeof document === 'undefined') return;
   document.cookie = `${SESSION_ROLE_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`;
@@ -39,6 +41,7 @@ export interface ApiClientOptions extends RequestInit {
   currentPath?: string;
 }
 
+// Lấy JWT access token hiện tại từ Zustand auth store hoặc localStorage
 export function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -54,6 +57,7 @@ export function getAuthToken(): string | null {
   }
 }
 
+// Lưu phiên đăng nhập (token, user) vào store, localStorage và đồng bộ cookie vai trò
 export function setAuthSession(session: AuthSession): void {
   if (session.token && session.user) {
     syncSessionRoleCookie(session.user.role ?? 'CUSTOMER');
@@ -77,6 +81,7 @@ export function setAuthSession(session: AuthSession): void {
   }
 }
 
+// Xóa sạch phiên đăng nhập (token, user, cookie) nhưng giữ nguyên giỏ hàng
 export function clearAuthSession(): void {
   clearSessionRoleCookie();
   useAuthStore.getState().logout();
@@ -87,6 +92,7 @@ export function clearAuthSession(): void {
   }
 }
 
+// Đọc danh sách sản phẩm trong giỏ hàng từ localStorage
 export function getCartItems(): CartEntry[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -100,6 +106,7 @@ export function getCartItems(): CartEntry[] {
   }
 }
 
+// Lưu danh sách sản phẩm giỏ hàng vào localStorage
 export function setCartItems(items: CartEntry[]): void {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(
@@ -108,6 +115,7 @@ export function setCartItems(items: CartEntry[]): void {
   );
 }
 
+// Hàm gọi REST API chung: tự động đính kèm Bearer JWT token và điều hướng về /auth/login khi nhận HTTP 401
 export async function apiClient(
   path: string,
   options: ApiClientOptions = {},
@@ -125,6 +133,7 @@ export async function apiClient(
   }
 
   const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  // Gửi HTTP request tới Backend API kèm header Authorization
   const response = await fetch(url, {
     ...fetchOptions,
     headers,

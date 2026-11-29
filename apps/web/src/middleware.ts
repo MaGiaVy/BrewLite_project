@@ -27,6 +27,7 @@ const PUBLIC_PREFIXES = [
   '/gateway',
 ] as const;
 
+// Phân tích và xác thực vai trò người dùng từ cookie phiên đăng nhập
 function parseSessionRole(raw?: string | null): SessionRole | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -40,6 +41,7 @@ function matchesSegmentPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
+// Kiểm tra quyền truy cập tuyến đường theo vai trò (ADMIN, STAFF, CUSTOMER) và điều hướng về /auth/login nếu chưa đăng nhập
 export function evaluateRouteAccess(
   pathname: string,
   search = '',
@@ -86,6 +88,7 @@ export function evaluateRouteAccess(
   return { action: 'allow' };
 }
 
+// Middleware Next.js chặn truy cập trái phép vào các tuyến đường cần đăng nhập hoặc phân quyền (/admin, /staff, /checkout, /account, /orders)
 export function middleware(req: NextRequest): NextResponse {
   const { pathname, search } = req.nextUrl;
   const roleCookie = req.cookies.get(SESSION_ROLE_COOKIE)?.value;

@@ -13,6 +13,7 @@ export interface UseBaristaQueueReturn {
   ) => Promise<void>;
 }
 
+// Hook polling hàng đợi pha chế Barista KDS định kỳ mỗi 3 giây và xử lý chuyển trạng thái đơn hàng
 export function useBaristaQueue(
   intervalMs: number = 3000,
   enabled: boolean = true,
@@ -25,6 +26,7 @@ export function useBaristaQueue(
   const isMountedRef = useRef<boolean>(true);
   const pendingRef = useRef<number | null>(null);
 
+  // Tải lại danh sách đơn hàng đang chờ trong hàng đợi Barista KDS
   const fetchQueue = useCallback(async () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -33,6 +35,7 @@ export function useBaristaQueue(
     abortControllerRef.current = controller;
 
     try {
+      // Lấy danh sách đơn hàng hàng đợi Barista KDS (GET /orders/barista/queue)
       const res = await apiClient('/orders/barista/queue', {
         signal: controller.signal,
         cache: 'no-store',
@@ -56,6 +59,7 @@ export function useBaristaQueue(
     }
   }, []);
 
+  // Chuyển trạng thái đơn hàng trên màn hình Barista (PREPARING / READY / COMPLETED / CANCELLED)
   const transition = useCallback(
     async (
       id: number,
@@ -66,6 +70,7 @@ export function useBaristaQueue(
       pendingRef.current = id;
       setPendingId(id);
       try {
+        // Cập nhật trạng thái đơn hàng từ quầy Barista (PATCH /orders/:id/status)
         const res = await apiClient(`/orders/${id}/status`, {
           method: 'PATCH',
           body: JSON.stringify({ status: next }),

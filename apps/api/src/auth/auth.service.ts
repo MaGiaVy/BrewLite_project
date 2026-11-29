@@ -94,8 +94,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  // ─── Register ────────────────────────────────────────────────────────────────
-
+  // Đăng ký tài khoản khách hàng mới, băm mật khẩu bcrypt và cấp JWT
   async register(dto: RegisterDto) {
     const normalizedEmail =
       typeof dto.email === 'string' ? dto.email.trim().toLowerCase() : '';
@@ -147,8 +146,7 @@ export class AuthService {
     };
   }
 
-  // ─── Login ───────────────────────────────────────────────────────────────────
-
+  // Đăng nhập bằng email/mật khẩu, kiểm tra khóa tài khoản và cấp JWT
   async login(dto: LoginDto) {
     const normalizedEmail =
       typeof dto.email === 'string' ? dto.email.trim().toLowerCase() : '';
@@ -189,8 +187,7 @@ export class AuthService {
     };
   }
 
-  // ─── Helper: Filter Active User Vouchers ─────────────────────────────────────
-
+  // Lọc danh sách voucher cá nhân còn số lượng và không bị tạm ngưng trên hệ thống
   private async filterActiveUserVouchers<T extends { code?: string; quantity?: number }>(
     vouchers: T[],
     dbClient: any = this.prisma,
@@ -234,8 +231,7 @@ export class AuthService {
     }
   }
 
-  // ─── Get Profile ─────────────────────────────────────────────────────────────
-
+  // Lấy thông tin hồ sơ người dùng kèm điểm Hạt Vàng và voucher khả dụng
   async getProfile(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -256,8 +252,7 @@ export class AuthService {
     });
   }
 
-  // ─── Update Profile ──────────────────────────────────────────────────────────
-
+  // Cập nhật thông tin cá nhân hoặc đổi mật khẩu (tăng tokenVersion để thu hồi phiên cũ)
   async updateProfile(userId: number, dto: UpdateProfileDto) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -333,8 +328,7 @@ export class AuthService {
     return updatedUser;
   }
 
-  // ─── Get User Vouchers ───────────────────────────────────────────────────────
-
+  // Lấy danh sách voucher cá nhân còn lượt sử dụng của người dùng
   async getUserVouchers(userId: number) {
     const vouchers = await (this.prisma as any).userVoucher.findMany({
       where: { userId, quantity: { gt: 0 } },
@@ -343,8 +337,7 @@ export class AuthService {
     return this.filterActiveUserVouchers(vouchers);
   }
 
-  // ─── Redeem Loyalty Points ───────────────────────────────────────────────────
-
+  // Đổi điểm Hạt Vàng lấy voucher (trừ điểm nguyên tử chống âm điểm và cộng dồn voucher)
   async redeemPoints(
     userId: number,
     points: number,

@@ -12,6 +12,7 @@ import {
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Tính số phần khả dụng, danh sách size hết hàng theo BOM và giá vốn COGS (ẩn COGS với khách)
   private enrichProductStock(
     product: any,
     orderCountMap?: Record<number, number>,
@@ -207,6 +208,7 @@ export class ProductsService {
     };
   }
 
+  // Lấy danh sách sản phẩm đang bán (hoặc toàn bộ cho STAFF/ADMIN) kèm tồn kho thực tế
   async findAll(includeInactive = false, isAdmin = false) {
     const products = await this.prisma.product.findMany({
       ...(includeInactive ? {} : { where: { isActive: true } }),
@@ -260,6 +262,7 @@ export class ProductsService {
     };
   }
 
+  // Lấy chi tiết sản phẩm theo ID kèm danh sách topping đang hoạt động
   async findOne(id: number, isAdmin = false, allowInactive = isAdmin) {
     const product = await this.prisma.product.findUnique({
       where: { id },
@@ -320,6 +323,7 @@ export class ProductsService {
     };
   }
 
+  // Tạo mới sản phẩm trong thực đơn và chuẩn hóa dữ liệu mặc định
   async create(dto: CreateProductDto) {
     const cleanName = dto.name?.trim();
     if (!cleanName) {
@@ -349,6 +353,7 @@ export class ProductsService {
     return this.enrichProductStock(created, undefined, true);
   }
 
+  // Cập nhật thông tin cơ bản, giá gốc và phụ thu size của sản phẩm
   async update(id: number, dto: UpdateProductDto) {
     const existing = await this.prisma.product.findUnique({ where: { id } });
     if (!existing) {
@@ -393,6 +398,7 @@ export class ProductsService {
     return this.enrichProductStock(updated, undefined, true);
   }
 
+  // Bật/tắt trạng thái hiển thị kinh doanh hoặc tạm hết hàng thủ công của sản phẩm
   async toggleVisibility(id: number, dto: ToggleProductVisibilityDto) {
     const existing = await this.prisma.product.findUnique({ where: { id } });
     if (!existing) {
@@ -417,6 +423,7 @@ export class ProductsService {
     return this.enrichProductStock(updated, undefined, true);
   }
 
+  // Bật/tắt nhanh trạng thái tạm hết hàng thủ công (dùng cho Barista/Admin)
   async toggleSoldOut(id: number, dto: ToggleSoldOutDto, isAdmin = false) {
     const existing = await this.prisma.product.findUnique({ where: { id } });
     if (!existing) {
@@ -441,6 +448,7 @@ export class ProductsService {
     };
   }
 
+  // Xóa vĩnh viễn sản phẩm khỏi DB theo ID
   async remove(id: number) {
     const existing = await this.prisma.product.findUnique({
       where: { id },

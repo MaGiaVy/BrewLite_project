@@ -11,6 +11,7 @@ skinparam DefaultFontSize 10
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 set namespaceSeparator none
+scale max 3800 width
 
 ' ==============================================================================
 ' 1. IDENTITY, ACCESS CONTROL & LOYALTY (IAM / RBAC)
@@ -478,7 +479,17 @@ package "4. Guards, Pipes, Filters & Helpers (common, auth, orders, payments)" {
     PaymentsService ..> OrderRefundHelper
     PaymentsService ..> StateMachineHelper
     ExpireOrdersJob ..> OrderRefundHelper
+
+    ' Xếp gọn các lớp trong Package 4 thành 3 hàng dọc để không tràn chiều ngang >4096px
+    OptionalJwtAuthGuard -[hidden]down-> ParseInt32Pipe
+    RolesGuard -[hidden]down-> PrismaExceptionFilter
+    JwtStrategy -[hidden]down-> BomHelper
+    ParseInt32Pipe -[hidden]down-> OrderRefundHelper
+    PrismaExceptionFilter -[hidden]down-> StateMachineHelper
 }
+
+' Ép Package 4 nằm gọn ở tầng dưới thay vì kéo dài sang phải
+UserVoucher -[hidden]down-> JwtAuthGuard
 
 note bottom of HealthController
   • BOM Stock & COGS: không lưu stock tĩnh trên Product; tính động từ Ingredient.stock / Recipe.amount.

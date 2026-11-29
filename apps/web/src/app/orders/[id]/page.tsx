@@ -122,7 +122,7 @@ const STATUS_UI_MAP: Record<string, StatusUiConfig> = {
     pillText: 'Đơn hàng đang chờ thanh toán',
     headline: 'Chờ hoàn tất thanh toán',
     variant: 'pending',
-    etaText: 'Giữ chỗ 5 phút',
+    etaText: 'Giữ chỗ 15 phút',
   },
   PAID: {
     badge: 'PAID • ĐÃ THANH TOÁN',
@@ -160,7 +160,7 @@ const STATUS_UI_MAP: Record<string, StatusUiConfig> = {
     etaText: 'Đã hủy',
   },
   PAYMENT_FAILED: {
-    badge: 'CANCELLED • LỖI THANH TOÁN',
+    badge: 'PAYMENT_FAILED • LỖI THANH TOÁN',
     pillText: 'Thanh toán không thành công',
     headline: 'Đặt hàng thất bại',
     variant: 'cancelled',
@@ -168,6 +168,7 @@ const STATUS_UI_MAP: Record<string, StatusUiConfig> = {
   },
 };
 
+// Trang chi tiết & theo dõi đơn hàng trực tiếp: polling 5 giây (GET /orders/:id) và phát chuông báo khi READY
 export default function OrderDetailPage({
   params,
 }: {
@@ -175,6 +176,7 @@ export default function OrderDetailPage({
 }) {
   const resolvedParams = use(params);
   const orderId = resolvedParams.id;
+  // Theo dõi trạng thái đơn hàng mỗi 5 giây (GET /orders/:id)
   const { order, error, isPolling } = useOrderPolling(orderId, 5000);
   const rawTotalCartCount = useCartStore((s) => s.getTotalCount());
 
@@ -200,6 +202,7 @@ export default function OrderDetailPage({
     }
   }, [orderId]);
 
+  // Phát âm thanh chuông báo qua Web Audio API khi Barista hoàn tất pha chế (READY / COMPLETED)
   const playPickupChime = useCallback(() => {
     try {
       const AudioCtx =
@@ -236,6 +239,7 @@ export default function OrderDetailPage({
     prevStatusRef.current = order.status;
   }, [order?.status, playPickupChime]);
 
+  // Sao chép mã đơn hàng vào clipboard
   const handleCopyOrderId = () => {
     if (!orderId) return;
     try {

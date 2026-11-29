@@ -31,6 +31,7 @@ function useSafeRouter() {
   }
 }
 
+// Trang hồ sơ tài khoản thành viên: hiển thị hạng thẻ, Hạt Vàng, voucher sở hữu, chỉnh sửa hồ sơ và đăng xuất
 export default function AccountPage() {
   const router = useSafeRouter();
   const { user, isAuthenticated, logout, refreshProfile } = useAuthStore();
@@ -50,10 +51,12 @@ export default function AccountPage() {
 
   const [vouchers, setVouchers] = useState<UserVoucher[]>([]);
 
+  // Tải đồng thời hồ sơ thành viên (GET /auth/me) và danh sách voucher sở hữu (GET /auth/vouchers)
   const loadUserData = async () => {
     try {
       const token = getAuthToken();
       if (!token) return;
+      // Lấy thông tin tài khoản hiện tại (GET /auth/me) và ví voucher cá nhân (GET /auth/vouchers)
       const [meRes, vouchersRes] = await Promise.all([
         apiClient('/auth/me'),
         apiClient('/auth/vouchers'),
@@ -135,7 +138,7 @@ export default function AccountPage() {
     }, 3200);
   };
 
-  // Cập nhật số hạt hiện tại
+  // Làm mới số dư Hạt Vàng và danh sách voucher mới nhất từ máy chủ (GET /auth/me & GET /auth/vouchers)
   const handleRefreshPoints = async () => {
     if (isRefreshingPoints) return;
     setIsRefreshingPoints(true);
@@ -150,7 +153,7 @@ export default function AccountPage() {
     }
   };
 
-  // Sử dụng voucher
+  // Áp dụng voucher sở hữu vào giỏ hàng hiện tại và điều hướng sang /cart
   const handleUseVoucher = (code: string) => {
     // Nếu giỏ hàng đang trống -> báo lỗi và không sử dụng
     if (!items || items.length === 0) {
@@ -167,7 +170,7 @@ export default function AccountPage() {
     }
   };
 
-  // Chuyển sang Kho ưu đãi
+  // Điều hướng sang trang kho ưu đãi hoặc tab đổi điểm Hạt Vàng
   const handleGoToPromotions = (tab = 'available') => {
     const target = tab === 'redeem' ? '/promotions?tab=redeem' : '/promotions';
     if (router) {

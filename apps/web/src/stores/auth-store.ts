@@ -47,9 +47,10 @@ export interface AuthState {
 
 export const AUTH_STORAGE_KEY = 'brewlite-auth';
 
-// Prevent infinite recursion when api-client's setAuthSession/clearAuthSession calls back into useAuthStore
+// Chặn vòng lặp đệ quy khi setAuthSession/clearAuthSession gọi ngược lại useAuthStore
 let isSyncingSession = false;
 
+// Zustand store quản lý phiên đăng nhập, hồ sơ người dùng, điểm Hạt Vàng và lưu bền vững localStorage
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -58,6 +59,7 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       isAuthenticated: false,
 
+      // Lưu JWT token và thông tin người dùng khi đăng nhập thành công
       login: (token: string, user: User) => {
         syncSessionRoleCookie(user?.role ?? 'CUSTOMER');
         set({
@@ -76,6 +78,7 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      // Đăng xuất tài khoản, xóa token phiên làm việc và xóa cookie vai trò
       logout: () => {
         clearSessionRoleCookie();
         set({
@@ -94,10 +97,12 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      // Ghi đè thông tin người dùng hiện tại trong store
       setUser: (user: User | null) => {
         set({ user });
       },
 
+      // Cập nhật cục bộ thông tin hồ sơ người dùng (họ tên, số điện thoại)
       updateProfile: (data: Partial<User>) => {
         const u = get().user;
         if (u) {
@@ -117,6 +122,7 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      // Đồng bộ lại hồ sơ người dùng, Hạt Vàng và voucher mới nhất từ máy chủ (GET /auth/me)
       refreshProfile: async () => {
         const token = get().token ?? getAuthToken();
         if (!token) {
@@ -125,6 +131,7 @@ export const useAuthStore = create<AuthState>()(
         }
         try {
           const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+          // Lấy thông tin hồ sơ người dùng hiện tại (GET /auth/me)
           const res = await fetch(`${apiBase}/auth/me`, {
             headers: { Authorization: `Bearer ${token}` },
           });
@@ -154,6 +161,7 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      // Cập nhật số dư điểm Hạt Vàng trong store
       updateLoyaltyPoints: (points: number) => {
         const u = get().user;
         if (u) {
@@ -161,6 +169,7 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      // Trừ điểm Hạt Vàng cục bộ khi đổi thưởng ở chế độ offline
       deductLoyaltyPoints: (cost: number) => {
         const u = get().user;
         const currentPoints = u?.loyaltyPoints ?? 120;
@@ -173,6 +182,7 @@ export const useAuthStore = create<AuthState>()(
         return true;
       },
 
+      // Kiểm tra trạng thái đã đăng nhập dựa trên token trong store hoặc localStorage
       isLoggedIn: () => {
         return Boolean(
           get().token ||

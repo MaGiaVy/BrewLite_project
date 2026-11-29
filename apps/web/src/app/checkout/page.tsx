@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import React, { Suspense, useEffect, useState, useRef, useMemo } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { useRouter, useSearchParams } from 'next/navigation';
+import React, { Suspense, useEffect, useState, useRef, useMemo } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ShieldCheck,
@@ -28,93 +28,101 @@ import {
   Flame,
   ExternalLink,
   ArrowRight,
-} from 'lucide-react';
-import { useCartStore, CartItem } from '../../stores/cart-store';
-import { useAuthStore } from '../../stores/auth-store';
-import { apiClient, getAuthToken } from '../../lib/api-client';
-import styles from './checkout.module.css';
+} from "lucide-react";
+import { useCartStore, CartItem } from "../../stores/cart-store";
+import { useAuthStore } from "../../stores/auth-store";
+import { apiClient, getAuthToken } from "../../lib/api-client";
+import styles from "./checkout.module.css";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function vnd(n: number): string {
-  return (n || 0).toLocaleString('vi-VN') + ' ₫';
+  return (n || 0).toLocaleString("vi-VN") + " ₫";
 }
 
-const FALLBACK_DRINK_IMG = '/images/products/ca-phe-sua.png';
+const FALLBACK_DRINK_IMG = "/images/products/ca-phe-sua.png";
 
-function getItemImage(item: { productId?: string | number; name?: string; imageUrl?: string }): string {
+function getItemImage(item: {
+  productId?: string | number;
+  name?: string;
+  imageUrl?: string;
+}): string {
   if (item.imageUrl) return item.imageUrl;
 
-  const nameNorm = (item.name || '').normalize('NFC').toLowerCase().trim();
+  const nameNorm = (item.name || "").normalize("NFC").toLowerCase().trim();
 
-  if (nameNorm.includes('pain') || nameNorm.includes('chocolat')) {
-    return '/images/products/pain-au-chocolat.png';
+  if (nameNorm.includes("pain") || nameNorm.includes("chocolat")) {
+    return "/images/products/pain-au-chocolat.png";
   }
-  if (nameNorm.includes('cheesecake') || nameNorm.includes('basque')) {
-    return '/images/products/basque-burnt-cheesecake.png';
+  if (nameNorm.includes("cheesecake") || nameNorm.includes("basque")) {
+    return "/images/products/basque-burnt-cheesecake.png";
   }
-  if (nameNorm.includes('tiramisu')) {
-    return '/images/products/classic-tiramisu.png';
+  if (nameNorm.includes("tiramisu")) {
+    return "/images/products/classic-tiramisu.png";
   }
-  if (nameNorm.includes('croissant') || nameNorm.includes('cruffin')) {
-    return '/images/products/pain-au-chocolat.png';
+  if (nameNorm.includes("croissant") || nameNorm.includes("cruffin")) {
+    return "/images/products/pain-au-chocolat.png";
   }
-  if (nameNorm.includes('muối') || nameNorm.includes('muoi')) {
-    return '/images/products/ca-phe-muoi.png';
+  if (nameNorm.includes("muối") || nameNorm.includes("muoi")) {
+    return "/images/products/ca-phe-muoi.png";
   }
-  if (nameNorm.includes('sữa') || nameNorm.includes('sua')) {
-    return '/images/products/ca-phe-sua.png';
+  if (nameNorm.includes("sữa") || nameNorm.includes("sua")) {
+    return "/images/products/ca-phe-sua.png";
   }
-  if (nameNorm.includes('bạc xỉu') || nameNorm.includes('bac xiu')) {
-    return '/images/products/ca-phe-bac-xiu.png';
+  if (nameNorm.includes("bạc xỉu") || nameNorm.includes("bac xiu")) {
+    return "/images/products/ca-phe-bac-xiu.png";
   }
-  if (nameNorm.includes('đen') || nameNorm.includes('den')) {
-    return '/images/products/ca-phe-den.png';
+  if (nameNorm.includes("đen") || nameNorm.includes("den")) {
+    return "/images/products/ca-phe-den.png";
   }
-  if (nameNorm.includes('macchiato')) {
-    return '/images/products/iced-caramel-macchiato.png';
+  if (nameNorm.includes("macchiato")) {
+    return "/images/products/iced-caramel-macchiato.png";
   }
-  if (nameNorm.includes('matcha')) {
-    return '/images/products/matcha-latte.png';
+  if (nameNorm.includes("matcha")) {
+    return "/images/products/matcha-latte.png";
   }
-  if (nameNorm.includes('trà đào') || nameNorm.includes('cam sả') || nameNorm.includes('tra dao')) {
-    return '/images/products/tra-dao-cam-sa.png';
+  if (
+    nameNorm.includes("trà đào") ||
+    nameNorm.includes("cam sả") ||
+    nameNorm.includes("tra dao")
+  ) {
+    return "/images/products/tra-dao-cam-sa.png";
   }
 
   return FALLBACK_DRINK_IMG;
 }
 
 function formatIceLevel(ice?: string): string {
-  if (!ice) return '100% đá';
+  if (!ice) return "100% đá";
   const val = ice.trim();
-  if (val.includes('100%')) return '100% đá';
-  if (val.includes('70%')) return '70% đá';
-  if (val.includes('50%')) return '50% đá';
+  if (val.includes("100%")) return "100% đá";
+  if (val.includes("70%")) return "70% đá";
+  if (val.includes("50%")) return "50% đá";
   if (
-    val.includes('0%') ||
-    val.toLowerCase().includes('không') ||
-    val.toLowerCase().includes('khong')
+    val.includes("0%") ||
+    val.toLowerCase().includes("không") ||
+    val.toLowerCase().includes("khong")
   ) {
-    return 'Không đá';
+    return "Không đá";
   }
-  return val.endsWith('đá') ? val : `${val} đá`;
+  return val.endsWith("đá") ? val : `${val} đá`;
 }
 
 function formatSugarLevel(sugar?: string): string {
-  if (!sugar) return '100% đường';
+  if (!sugar) return "100% đường";
   const val = sugar.trim();
   if (
-    val === '0%' ||
-    val.toLowerCase().includes('không') ||
-    val.toLowerCase().includes('khong')
+    val === "0%" ||
+    val.toLowerCase().includes("không") ||
+    val.toLowerCase().includes("khong")
   ) {
-    return 'Không đường';
+    return "Không đường";
   }
-  if (val.endsWith('%')) {
+  if (val.endsWith("%")) {
     return `${val} đường`;
   }
   if (
-    !val.toLowerCase().includes('đường') &&
-    !val.toLowerCase().includes('duong')
+    !val.toLowerCase().includes("đường") &&
+    !val.toLowerCase().includes("duong")
   ) {
     return `${val} đường`;
   }
@@ -124,7 +132,13 @@ function formatSugarLevel(sugar?: string): string {
 function ApplePayLogo({ style }: { style?: React.CSSProperties }) {
   return (
     <svg
-      style={{ height: 16, width: 'auto', fill: 'currentColor', display: 'inline-block', ...style }}
+      style={{
+        height: 16,
+        width: "auto",
+        fill: "currentColor",
+        display: "inline-block",
+        ...style,
+      }}
       viewBox="0 115 640 275"
       fill="currentColor"
       aria-label="Apple Pay"
@@ -137,7 +151,13 @@ function ApplePayLogo({ style }: { style?: React.CSSProperties }) {
 function AppleLogo({ style }: { style?: React.CSSProperties }) {
   return (
     <svg
-      style={{ height: 18, width: 'auto', fill: 'currentColor', display: 'inline-block', ...style }}
+      style={{
+        height: 18,
+        width: "auto",
+        fill: "currentColor",
+        display: "inline-block",
+        ...style,
+      }}
       viewBox="0 0 384 512"
       fill="currentColor"
       aria-hidden="true"
@@ -147,22 +167,26 @@ function AppleLogo({ style }: { style?: React.CSSProperties }) {
   );
 }
 
-type SelectedPaymentType = 'EWALLET' | 'BANK_CARD' | 'APPLE_PAY';
+type SelectedPaymentType = "EWALLET" | "BANK_CARD" | "APPLE_PAY";
 
+// Trang thanh toán không tiền mặt: tạo đơn hàng, giữ kho BOM 15 phút và thanh toán qua Ví/Thẻ/Apple Pay
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const orderIdParam = searchParams.get('orderId');
+  const orderIdParam = searchParams.get("orderId");
 
   const { items, selectTotal, clear, appliedPromo } = useCartStore();
   const { user, isAuthenticated } = useAuthStore();
 
   const [mounted, setMounted] = useState(false);
-  const [selectedMethod, setSelectedMethod] = useState<SelectedPaymentType>('EWALLET');
-  const [ewalletProvider, setEwalletProvider] = useState<'ZALOPAY' | 'VIETQR'>('ZALOPAY');
+  const [selectedMethod, setSelectedMethod] =
+    useState<SelectedPaymentType>("EWALLET");
+  const [ewalletProvider, setEwalletProvider] = useState<"ZALOPAY" | "VIETQR">(
+    "ZALOPAY"
+  );
 
   // Voucher đã áp dụng từ Giỏ hàng (Read-only tại Checkout)
-  const [voucherCode, setVoucherCode] = useState('');
+  const [voucherCode, setVoucherCode] = useState("");
   const [discountAmount, setDiscountAmount] = useState(0);
   const [voucherApplied, setVoucherApplied] = useState(false);
   const [pricingVouchers, setPricingVouchers] = useState<any[]>([]);
@@ -170,41 +194,48 @@ function CheckoutContent() {
   // Execution state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [pendingOrderId, setPendingOrderId] = useState<string | null>(orderIdParam || null);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(
+    orderIdParam || null
+  );
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // Bank Card Form
-  const [cardNumber, setCardNumber] = useState('4242 4242 4242 4242');
-  const [cardExpiry, setCardExpiry] = useState('12/28');
-  const [cardCvc, setCardCvc] = useState('888');
-  const [cardName, setCardName] = useState('BREWLITE GUEST');
+  const [cardNumber, setCardNumber] = useState("4242 4242 4242 4242");
+  const [cardExpiry, setCardExpiry] = useState("12/28");
+  const [cardCvc, setCardCvc] = useState("888");
+  const [cardName, setCardName] = useState("BREWLITE GUEST");
 
   // Apple Pay / Face ID Modal
   const [showBiometricModal, setShowBiometricModal] = useState(false);
-  const [biometricType, setBiometricType] = useState<'APPLE_PAY' | 'GOOGLE_PAY'>('APPLE_PAY');
-  const [biometricState, setBiometricState] = useState<'READY' | 'SCANNING' | 'SUCCESS' | 'FAILED'>('READY');
+  const [biometricType, setBiometricType] = useState<
+    "APPLE_PAY" | "GOOGLE_PAY"
+  >("APPLE_PAY");
+  const [biometricState, setBiometricState] = useState<
+    "READY" | "SCANNING" | "SUCCESS" | "FAILED"
+  >("READY");
 
-  // 5-minute holding timer
-  const [countdownSeconds, setCountdownSeconds] = useState<number>(300); // 5:00
+  // 15-minute holding timer
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(900); // 15:00
 
   // Lưu Idempotency Key duy nhất cho phiên thanh toán (giữ nguyên khi retry)
   const idempotencyKeyRef = useRef<string | null>(null);
-  const [currentIdempKeyDisplay, setCurrentIdempKeyDisplay] = useState<string>('');
+  const [currentIdempKeyDisplay, setCurrentIdempKeyDisplay] =
+    useState<string>("");
 
   // Tự động nhận diện loại thẻ
   const cardBrand = useMemo(() => {
-    const raw = cardNumber.replace(/\s/g, '');
-    if (raw.startsWith('4')) return 'visa';
-    if (raw.startsWith('5')) return 'mastercard';
-    if (raw.startsWith('9704')) return 'napas';
-    return 'card';
+    const raw = cardNumber.replace(/\s/g, "");
+    if (raw.startsWith("4")) return "visa";
+    if (raw.startsWith("5")) return "mastercard";
+    if (raw.startsWith("9704")) return "napas";
+    return "card";
   }, [cardNumber]);
 
-  // Sinh Idempotency Key
+  // Sinh và giữ nguyên Idempotency-Key trong suốt phiên thanh toán để chống tạo đơn hoặc trừ tiền trùng lặp
   const getOrCreateIdempotencyKey = () => {
     if (!idempotencyKeyRef.current) {
       const newKey =
-        typeof crypto !== 'undefined' && crypto.randomUUID
+        typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
           : `idemp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       idempotencyKeyRef.current = newKey;
@@ -213,12 +244,13 @@ function CheckoutContent() {
     return idempotencyKeyRef.current;
   };
 
-  // Tải cấu hình voucher đang hoạt động từ GET /inventory/pricing-config
+  // Tải cấu hình voucher đang hoạt động từ máy chủ (GET /inventory/pricing-config)
   useEffect(() => {
     let isCancelled = false;
     const fetchPricing = async () => {
       try {
-        const res = await apiClient('/inventory/pricing-config');
+        // Lấy danh sách voucher đang hiệu lực để tính mức giảm giá (GET /inventory/pricing-config)
+        const res = await apiClient("/inventory/pricing-config");
         if (res.ok) {
           const data = await res.json();
           if (!isCancelled && Array.isArray(data?.vouchers)) {
@@ -237,14 +269,22 @@ function CheckoutContent() {
 
   const calculateDiscount = (code: string, currentSubtotal: number) => {
     const upper = code.trim().toUpperCase();
-    const found = pricingVouchers.find((v) => (v.code || '').toUpperCase() === upper);
+    const found = pricingVouchers.find(
+      (v) => (v.code || "").toUpperCase() === upper
+    );
     if (found) {
       const discountPercent = Number(found.discountPercent || 0);
       const maxDiscount = Number(found.maxDiscountAmount || Infinity);
       const minOrder = Number(found.minOrderAmount || 0);
       if (currentSubtotal >= minOrder) {
-        const rawDiscount = Math.round(currentSubtotal * (discountPercent / 100));
-        const finalDiscount = Math.min(rawDiscount, maxDiscount, currentSubtotal);
+        const rawDiscount = Math.round(
+          currentSubtotal * (discountPercent / 100)
+        );
+        const finalDiscount = Math.min(
+          rawDiscount,
+          maxDiscount,
+          currentSubtotal
+        );
         setDiscountAmount(finalDiscount);
         setVoucherApplied(true);
         return;
@@ -252,24 +292,44 @@ function CheckoutContent() {
     }
 
     // Fallback standard rules (synced with backend seed.ts)
-    if (upper === 'BREWLITE10' || upper === 'BREW10') {
-      const discount = Math.min(15000, Math.round(currentSubtotal * 0.1), currentSubtotal);
+    if (upper === "BREWLITE10" || upper === "BREW10") {
+      const discount = Math.min(
+        15000,
+        Math.round(currentSubtotal * 0.1),
+        currentSubtotal
+      );
       setDiscountAmount(discount);
       setVoucherApplied(true);
-    } else if (upper === 'BREWCOZY') {
-      const discount = Math.min(25000, Math.round(currentSubtotal * 0.15), currentSubtotal);
+    } else if (upper === "BREWCOZY") {
+      const discount = Math.min(
+        25000,
+        Math.round(currentSubtotal * 0.15),
+        currentSubtotal
+      );
       setDiscountAmount(discount);
       setVoucherApplied(true);
-    } else if (upper === 'BREW20' && currentSubtotal >= 60000) {
-      const discount = Math.min(25000, Math.round(currentSubtotal * 0.2), currentSubtotal);
+    } else if (upper === "BREW20" && currentSubtotal >= 60000) {
+      const discount = Math.min(
+        25000,
+        Math.round(currentSubtotal * 0.2),
+        currentSubtotal
+      );
       setDiscountAmount(discount);
       setVoucherApplied(true);
-    } else if (upper === 'WELCOME20' && currentSubtotal >= 50000) {
-      const discount = Math.min(25000, Math.round(currentSubtotal * 0.2), currentSubtotal);
+    } else if (upper === "WELCOME20" && currentSubtotal >= 50000) {
+      const discount = Math.min(
+        25000,
+        Math.round(currentSubtotal * 0.2),
+        currentSubtotal
+      );
       setDiscountAmount(discount);
       setVoucherApplied(true);
-    } else if (upper === 'BREW50' && currentSubtotal >= 120000) {
-      const discount = Math.min(60000, Math.round(currentSubtotal * 0.5), currentSubtotal);
+    } else if (upper === "BREW50" && currentSubtotal >= 120000) {
+      const discount = Math.min(
+        60000,
+        Math.round(currentSubtotal * 0.5),
+        currentSubtotal
+      );
       setDiscountAmount(discount);
       setVoucherApplied(true);
     } else {
@@ -286,7 +346,7 @@ function CheckoutContent() {
     const token = getAuthToken();
     const hasAuth = isAuthenticated || Boolean(token);
     if (!hasAuth) {
-      router.push('/auth/login?redirect=%2Fcheckout');
+      router.push("/auth/login?redirect=%2Fcheckout");
       return;
     }
 
@@ -295,7 +355,7 @@ function CheckoutContent() {
       setVoucherCode(code);
       calculateDiscount(code, selectTotal());
     } else {
-      setVoucherCode('');
+      setVoucherCode("");
       setDiscountAmount(0);
       setVoucherApplied(false);
     }
@@ -307,7 +367,7 @@ function CheckoutContent() {
     }
   }, [pricingVouchers]);
 
-  // Đếm ngược 5 phút
+  // Đếm ngược 15 phút
   useEffect(() => {
     const timer = setInterval(() => {
       setCountdownSeconds((prev) => (prev > 0 ? prev - 1 : 0));
@@ -325,7 +385,7 @@ function CheckoutContent() {
 
   // Copy to clipboard
   const handleCopy = (text: string, fieldName: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(text);
       setCopiedField(fieldName);
       setTimeout(() => setCopiedField(null), 2000);
@@ -333,26 +393,27 @@ function CheckoutContent() {
   };
 
   // Kích hoạt sinh trắc học Face ID
-  const triggerBiometric = (type: 'APPLE_PAY' | 'GOOGLE_PAY') => {
+  const triggerBiometric = (type: "APPLE_PAY" | "GOOGLE_PAY") => {
     setBiometricType(type);
     setShowBiometricModal(true);
-    setBiometricState('SCANNING');
+    setBiometricState("SCANNING");
 
     setTimeout(async () => {
-      setBiometricState('SUCCESS');
+      setBiometricState("SUCCESS");
       setTimeout(async () => {
         setShowBiometricModal(false);
-        await processPaymentBackend('APPLE_PAY');
+        await processPaymentBackend("APPLE_PAY");
       }, 700);
     }, 1200);
   };
 
+  // Lưu bản chụp chi tiết đơn hàng và tùy biến món vào localStorage cho trang xác nhận
   const saveOrderSnapshot = (
     orderId: string,
-    status: 'PENDING' | 'PAID',
-    paymentMethodLabel: string,
+    status: "PENDING" | "PAID",
+    paymentMethodLabel: string
   ) => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
     try {
       const snapshot = {
         id: orderId,
@@ -382,7 +443,10 @@ function CheckoutContent() {
         createdAt: new Date().toISOString(),
         status,
       };
-      localStorage.setItem(`order_details_${orderId}`, JSON.stringify(snapshot));
+      localStorage.setItem(
+        `order_details_${orderId}`,
+        JSON.stringify(snapshot)
+      );
       localStorage.setItem(
         `order_customizations_${orderId}`,
         JSON.stringify(
@@ -395,16 +459,17 @@ function CheckoutContent() {
             sugarLevel: it.sugarLevel,
             notes: it.notes,
             isBakery: it.isBakery,
-          })),
-        ),
+          }))
+        )
       );
     } catch {
       // ignore
     }
   };
 
+  // Tạo đơn hàng mới và giữ kho nguyên liệu BOM nếu phiên thanh toán chưa có pendingOrderId
   const ensureOrderCreated = async (
-    currentKey: string,
+    currentKey: string
   ): Promise<{ orderId: string; status?: string }> => {
     if (pendingOrderId) {
       return { orderId: pendingOrderId };
@@ -422,56 +487,69 @@ function CheckoutContent() {
         toppings:
           it.toppingNames && it.toppingNames.length > 0
             ? it.toppingNames
-            : (it.toppingIds ?? []),
+            : it.toppingIds ?? [],
         quantity: it.quantity,
         unitPrice: it.unitPrice,
       })),
-      ...(voucherApplied && voucherCode.trim() ? { discountCode: voucherCode.trim() } : {}),
+      ...(voucherApplied && voucherCode.trim()
+        ? { discountCode: voucherCode.trim() }
+        : {}),
     };
 
-    const orderRes = await apiClient('/orders', {
-      method: 'POST',
+    // Tạo đơn hàng và giữ kho BOM kèm Idempotency-Key (POST /orders)
+    const orderRes = await apiClient("/orders", {
+      method: "POST",
       body: JSON.stringify(orderPayload),
       headers: {
-        'Idempotency-Key': currentKey,
+        "Idempotency-Key": currentKey,
       },
     });
 
     if (!orderRes.ok) {
       const errData = await orderRes.json().catch(() => ({}));
       const msg = Array.isArray(errData?.message)
-        ? errData.message.join(', ')
+        ? errData.message.join(", ")
         : errData?.message;
-      throw new Error(msg || 'Tạo đơn hàng không thành công.');
+      throw new Error(msg || "Tạo đơn hàng không thành công.");
     }
 
     const orderData = await orderRes.json();
-    const createdId = String(orderData?.id ?? orderData?.orderId ?? `ord-${Date.now()}`);
+    const createdId = String(
+      orderData?.id ?? orderData?.orderId ?? `ord-${Date.now()}`
+    );
     setPendingOrderId(createdId);
     return { orderId: createdId, status: orderData?.status };
   };
 
-  const finalizeDirectPaidOrder = (orderId: string, paymentMethodLabel: string) => {
-    saveOrderSnapshot(orderId, 'PAID', paymentMethodLabel);
+  // Hoàn tất đơn đã thanh toán: lưu snapshot, xóa giỏ hàng và chuyển sang trang theo dõi đơn
+  const finalizeDirectPaidOrder = (
+    orderId: string,
+    paymentMethodLabel: string
+  ) => {
+    saveOrderSnapshot(orderId, "PAID", paymentMethodLabel);
     clear();
     router.push(`/orders/${orderId}`);
   };
 
-  // Mở Cổng Sandbox ZaloPay Web
+  // Tạo đơn và mở cổng thanh toán ZaloPay Sandbox (/gateway/zalopay)
   const handleOpenZaloPaySandbox = async () => {
     if (items.length === 0 && !pendingOrderId) {
-      setCheckoutError('Giỏ hàng trống. Vui lòng chọn món trước khi thanh toán.');
+      setCheckoutError(
+        "Giỏ hàng trống. Vui lòng chọn món trước khi thanh toán."
+      );
       return;
     }
 
     if (countdownSeconds <= 0) {
-      setCheckoutError('Đơn hàng đã hết hạn thanh toán (quá 5 phút). Vui lòng quay lại tạo đơn mới.');
+      setCheckoutError(
+        "Đơn hàng đã hết hạn thanh toán (quá 15 phút). Vui lòng quay lại tạo đơn mới."
+      );
       return;
     }
 
     // Đơn 0đ (voucher miễn phí 100%) -> xác nhận trực tiếp theo luồng 0đ, không mở ZaloPay Sandbox
     if (totalAmount <= 0) {
-      await processPaymentBackend('EWALLET');
+      await processPaymentBackend("EWALLET");
       return;
     }
 
@@ -481,15 +559,17 @@ function CheckoutContent() {
 
     try {
       // 1. Tạo đơn hàng nếu chưa có
-      const { orderId, status: createdStatus } = await ensureOrderCreated(currentKey);
-      if (createdStatus === 'PAID') {
-        finalizeDirectPaidOrder(orderId, 'Ví ZaloPay');
+      const { orderId, status: createdStatus } = await ensureOrderCreated(
+        currentKey
+      );
+      if (createdStatus === "PAID") {
+        finalizeDirectPaidOrder(orderId, "Ví ZaloPay");
         return;
       }
 
-      // 2. Gọi POST /payments/zalopay/create (không nuốt lỗi HTTP/network)
-      const zpRes = await apiClient('/payments/zalopay/create', {
-        method: 'POST',
+      // 2. Khởi tạo phiên thanh toán ZaloPay Sandbox (POST /payments/zalopay/create)
+      const zpRes = await apiClient("/payments/zalopay/create", {
+        method: "POST",
         body: JSON.stringify({
           orderId: Number(orderId),
         }),
@@ -498,42 +578,57 @@ function CheckoutContent() {
       const zpData = await zpRes.json().catch(() => ({}));
       if (!zpRes.ok) {
         const errMsg = Array.isArray(zpData?.message)
-          ? zpData.message.join(', ')
+          ? zpData.message.join(", ")
           : zpData?.message;
         throw new Error(
-          errMsg || `Không thể khởi tạo cổng thanh toán ZaloPay (HTTP ${zpRes.status}).`,
+          errMsg ||
+            `Không thể khởi tạo cổng thanh toán ZaloPay (HTTP ${zpRes.status}).`
         );
       }
 
-      if (zpData?.status === 'PAID') {
-        finalizeDirectPaidOrder(orderId, 'Ví ZaloPay');
+      if (zpData?.status === "PAID") {
+        finalizeDirectPaidOrder(orderId, "Ví ZaloPay");
         return;
       }
 
-      const appTransId = zpData?.appTransId ?? zpData?.app_trans_id ?? '';
+      const appTransId = zpData?.appTransId ?? zpData?.app_trans_id ?? "";
       const gatewayAmount = zpData?.amount ?? totalAmount;
 
       // 3. Lưu snapshot sang localStorage cho confirmation mà KHÔNG xóa giỏ hàng
-      saveOrderSnapshot(orderId, 'PENDING', 'Ví ZaloPay');
+      saveOrderSnapshot(orderId, "PENDING", "Ví ZaloPay");
 
-      const appTransQuery = appTransId ? `&appTransId=${encodeURIComponent(appTransId)}` : '';
-      router.push(`/gateway/zalopay?orderId=${orderId}${appTransQuery}&amount=${gatewayAmount}`);
+      const appTransQuery = appTransId
+        ? `&appTransId=${encodeURIComponent(appTransId)}`
+        : "";
+      router.push(
+        `/gateway/zalopay?orderId=${orderId}${appTransQuery}&amount=${gatewayAmount}`
+      );
     } catch (err: unknown) {
-      setCheckoutError(err instanceof Error ? err.message : 'Lỗi kết nối cổng thanh toán ZaloPay.');
+      setCheckoutError(
+        err instanceof Error
+          ? err.message
+          : "Lỗi kết nối cổng thanh toán ZaloPay."
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Gửi lệnh thanh toán POST /payments
-  const processPaymentBackend = async (overrideMethod?: SelectedPaymentType) => {
+  // Gửi lệnh thanh toán trực tiếp cho đơn hàng (Thẻ ngân hàng / Apple Pay / VietQR / đơn 0đ)
+  const processPaymentBackend = async (
+    overrideMethod?: SelectedPaymentType
+  ) => {
     if (items.length === 0 && !pendingOrderId) {
-      setCheckoutError('Giỏ hàng trống. Vui lòng chọn món trước khi thanh toán.');
+      setCheckoutError(
+        "Giỏ hàng trống. Vui lòng chọn món trước khi thanh toán."
+      );
       return;
     }
 
     if (countdownSeconds <= 0) {
-      setCheckoutError('Đơn hàng đã hết hạn thanh toán (quá 5 phút). Vui lòng quay lại tạo đơn mới.');
+      setCheckoutError(
+        "Đơn hàng đã hết hạn thanh toán (quá 15 phút). Vui lòng quay lại tạo đơn mới."
+      );
       return;
     }
 
@@ -542,29 +637,34 @@ function CheckoutContent() {
     setCheckoutError(null);
 
     const effectiveMethod = overrideMethod || selectedMethod;
-    const backendMethod = effectiveMethod === 'BANK_CARD' || effectiveMethod === 'APPLE_PAY' ? 'BANK_CARD' : 'EWALLET';
+    const backendMethod =
+      effectiveMethod === "BANK_CARD" || effectiveMethod === "APPLE_PAY"
+        ? "BANK_CARD"
+        : "EWALLET";
     const paymentMethodLabel =
-      effectiveMethod === 'BANK_CARD'
-        ? 'Thẻ ngân hàng'
-        : effectiveMethod === 'APPLE_PAY'
-          ? 'Apple Pay'
-          : ewalletProvider === 'ZALOPAY'
-            ? 'Ví ZaloPay'
-            : 'VietQR Pro';
+      effectiveMethod === "BANK_CARD"
+        ? "Thẻ ngân hàng"
+        : effectiveMethod === "APPLE_PAY"
+        ? "Apple Pay"
+        : ewalletProvider === "ZALOPAY"
+        ? "Ví ZaloPay"
+        : "VietQR Pro";
 
     try {
       // 1. Tạo đơn hàng nếu chưa có
-      const { orderId, status: createdStatus } = await ensureOrderCreated(currentKey);
-      if (createdStatus === 'PAID') {
+      const { orderId, status: createdStatus } = await ensureOrderCreated(
+        currentKey
+      );
+      if (createdStatus === "PAID") {
         finalizeDirectPaidOrder(orderId, paymentMethodLabel);
         return;
       }
 
-      // 2. Thực hiện thanh toán với Idempotency Key
-      const paymentRes = await apiClient('/payments', {
-        method: 'POST',
+      // 2. Xác nhận thanh toán đơn hàng kèm Idempotency-Key (POST /payments)
+      const paymentRes = await apiClient("/payments", {
+        method: "POST",
         headers: {
-          'Idempotency-Key': currentKey,
+          "Idempotency-Key": currentKey,
         },
         body: JSON.stringify({
           orderId: Number(orderId),
@@ -575,42 +675,50 @@ function CheckoutContent() {
       if (!paymentRes.ok) {
         const payData = await paymentRes.json().catch(() => ({}));
         const errMsg = Array.isArray(payData?.message)
-          ? payData.message.join(', ')
+          ? payData.message.join(", ")
           : payData?.message;
         throw new Error(
-          errMsg || 'Giao dịch thanh toán không thành công. Giỏ hàng của bạn vẫn được giữ nguyên để thử lại.',
+          errMsg ||
+            "Giao dịch thanh toán không thành công. Giỏ hàng của bạn vẫn được giữ nguyên để thử lại."
         );
       }
 
       const payResult = await paymentRes.json();
-      if (payResult?.status === 'PAYMENT_FAILED') {
-        throw new Error(payResult?.message ?? 'Cổng thanh toán phản hồi: Giao dịch thất bại.');
+      if (payResult?.status === "PAYMENT_FAILED") {
+        throw new Error(
+          payResult?.message ?? "Cổng thanh toán phản hồi: Giao dịch thất bại."
+        );
       }
 
       // 3. Thanh toán thành công -> Lưu snapshot, xóa giỏ hàng và chuyển trang đơn hàng
       finalizeDirectPaidOrder(orderId, paymentMethodLabel);
     } catch (err: unknown) {
-      setCheckoutError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra khi thanh toán.');
+      setCheckoutError(
+        err instanceof Error ? err.message : "Đã có lỗi xảy ra khi thanh toán."
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  // Điều phối luồng thanh toán theo phương thức người dùng đang chọn
   const handlePay = async () => {
     if (totalAmount <= 0) {
       await processPaymentBackend();
       return;
     }
 
-    if (selectedMethod === 'APPLE_PAY') {
-      triggerBiometric('APPLE_PAY');
+    if (selectedMethod === "APPLE_PAY") {
+      triggerBiometric("APPLE_PAY");
       return;
     }
 
-    if (selectedMethod === 'BANK_CARD') {
-      const cleanCard = cardNumber.replace(/\s/g, '');
+    if (selectedMethod === "BANK_CARD") {
+      const cleanCard = cardNumber.replace(/\s/g, "");
       if (cleanCard.length < 16) {
-        setCheckoutError('Vui lòng nhập đầy đủ 16 chữ số trên thẻ tín dụng / ghi nợ của bạn.');
+        setCheckoutError(
+          "Vui lòng nhập đầy đủ 16 chữ số trên thẻ tín dụng / ghi nợ của bạn."
+        );
         return;
       }
     }
@@ -618,12 +726,14 @@ function CheckoutContent() {
     await processPaymentBackend();
   };
 
+  // Hủy đơn hàng đang chờ thanh toán, hoàn lại tồn kho BOM và tạo Idempotency-Key mới
   const handleCancelPendingOrder = async () => {
     if (pendingOrderId) {
       try {
+        // Hủy đơn hàng chờ thanh toán & hoàn kho (PATCH /orders/:id/status -> CANCELLED)
         await apiClient(`/orders/${pendingOrderId}/status`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: 'CANCELLED' }),
+          method: "PATCH",
+          body: JSON.stringify({ status: "CANCELLED" }),
         });
       } catch {
         // Bỏ qua lỗi nếu đơn đã hết hạn hoặc bị hủy trước đó
@@ -635,16 +745,42 @@ function CheckoutContent() {
     setCheckoutError(null);
   };
 
-  const token = typeof window !== 'undefined' ? getAuthToken() : null;
+  const token = typeof window !== "undefined" ? getAuthToken() : null;
   const hasAuth = isAuthenticated || Boolean(token);
 
   if (!mounted || !hasAuth) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#faf6f0' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 36, height: 36, borderRadius: '50%', border: '3px solid #2c1810', borderTopColor: 'transparent', animation: 'spin 1s linear infinite' }} />
-          <p style={{ color: '#78716c', fontSize: 14 }}>
-            {!hasAuth && mounted ? 'Đang chuyển hướng tới trang Đăng nhập / Đăng ký...' : 'Đang tải trang thanh toán...'}
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#faf6f0",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: "50%",
+              border: "3px solid #2c1810",
+              borderTopColor: "transparent",
+              animation: "spin 1s linear infinite",
+            }}
+          />
+          <p style={{ color: "#78716c", fontSize: 14 }}>
+            {!hasAuth && mounted
+              ? "Đang chuyển hướng tới trang Đăng nhập / Đăng ký..."
+              : "Đang tải trang thanh toán..."}
           </p>
         </div>
       </div>
@@ -654,30 +790,61 @@ function CheckoutContent() {
   if (items.length === 0 && !pendingOrderId) {
     return (
       <div className={styles.checkoutWrapper}>
-        <main className={styles.mainContainer} style={{ maxWidth: 520, textAlign: 'center', marginTop: 40 }}>
-          <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#f5ede2', color: '#845326', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
+        <main
+          className={styles.mainContainer}
+          style={{ maxWidth: 520, textAlign: "center", marginTop: 40 }}
+        >
+          <div
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: "50%",
+              background: "#f5ede2",
+              color: "#845326",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              margin: "0 auto 16px auto",
+            }}
+          >
             <Store size={32} />
           </div>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#2c1810', marginBottom: 8, fontFamily: 'Epilogue, serif' }}>
+          <h2
+            style={{
+              fontSize: 22,
+              fontWeight: 700,
+              color: "#2c1810",
+              marginBottom: 8,
+              fontFamily: "Epilogue, serif",
+            }}
+          >
             Giỏ hàng của bạn đang trống
           </h2>
-          <p style={{ color: '#78716c', fontSize: 14, marginBottom: 24, lineHeight: 1.5 }}>
-            Hãy chọn một món cà phê thơm ngon hoặc bánh tươi từ thực đơn trước khi tiến hành thanh toán nhé.
+          <p
+            style={{
+              color: "#78716c",
+              fontSize: 14,
+              marginBottom: 24,
+              lineHeight: 1.5,
+            }}
+          >
+            Hãy chọn một món cà phê thơm ngon hoặc bánh tươi từ thực đơn trước
+            khi tiến hành thanh toán nhé.
           </p>
           <Link
             href="/menu"
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
+              display: "inline-flex",
+              alignItems: "center",
               gap: 8,
-              padding: '12px 28px',
+              padding: "12px 28px",
               borderRadius: 9999,
-              background: '#2c1810',
-              color: '#ffffff',
+              background: "#2c1810",
+              color: "#ffffff",
               fontSize: 14,
               fontWeight: 700,
-              textDecoration: 'none',
-              boxShadow: '0 4px 12px rgba(44, 24, 16, 0.15)',
+              textDecoration: "none",
+              boxShadow: "0 4px 12px rgba(44, 24, 16, 0.15)",
             }}
           >
             Quay lại Thực đơn
@@ -724,8 +891,12 @@ function CheckoutContent() {
           </div>
         </div>
 
-        {/* ── Banner đếm ngược 5 phút giữ chỗ nguyên liệu ── */}
-        <div className={`${styles.countdownBanner} ${isUrgent ? styles.countdownUrgent : ''}`}>
+        {/* ── Banner đếm ngược 15 phút giữ chỗ nguyên liệu ── */}
+        <div
+          className={`${styles.countdownBanner} ${
+            isUrgent ? styles.countdownUrgent : ""
+          }`}
+        >
           <div className={styles.countdownLeft}>
             <div className={styles.countdownIconBox}>
               <Clock size={20} strokeWidth={2} />
@@ -733,32 +904,32 @@ function CheckoutContent() {
             <div>
               <p style={{ margin: 0, fontWeight: 700, fontSize: 14 }}>
                 {countdownSeconds > 0
-                  ? 'Đang giữ chỗ nguyên liệu tại quầy Barista (5 phút)'
-                  : 'Đơn hàng đã hết hạn thanh toán (quá 5 phút)'}
+                  ? "Đang giữ chỗ nguyên liệu tại quầy Barista (15 phút)"
+                  : "Đơn hàng đã hết hạn thanh toán (quá 15 phút)"}
               </p>
-              <p style={{ margin: '2px 0 0 0', fontSize: 12, opacity: 0.85 }}>
+              <p style={{ margin: "2px 0 0 0", fontSize: 12, opacity: 0.85 }}>
                 {countdownSeconds > 0
-                  ? `Vui lòng hoàn tất thanh toán trước khi hết giờ. Sau 5 phút, nguyên liệu sẽ được tự động hoàn trả về kho.`
-                  : 'Toàn bộ nguyên liệu đã được tự động hoàn trả về kho. Vui lòng quay lại tạo đơn mới.'}
+                  ? `Vui lòng hoàn tất thanh toán trước khi hết giờ. Sau 15 phút, nguyên liệu sẽ được tự động hoàn trả về kho.`
+                  : "Toàn bộ nguyên liệu đã được tự động hoàn trả về kho. Vui lòng quay lại tạo đơn mới."}
               </p>
             </div>
           </div>
 
           {countdownSeconds > 0 ? (
             <div className={styles.countdownClock}>
-              {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+              {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
             </div>
           ) : (
             <Link
               href="/cart"
               style={{
-                padding: '8px 16px',
+                padding: "8px 16px",
                 borderRadius: 12,
-                background: '#dc2626',
-                color: '#ffffff',
+                background: "#dc2626",
+                color: "#ffffff",
                 fontWeight: 700,
                 fontSize: 12,
-                textDecoration: 'none',
+                textDecoration: "none",
               }}
             >
               Quay lại Giỏ hàng
@@ -779,7 +950,9 @@ function CheckoutContent() {
                 <h2 className={styles.columnTitle}>Tóm tắt đơn hàng</h2>
               </div>
               <span className={styles.orderTagBadge}>
-                {pendingOrderId ? `#BL-${pendingOrderId.slice(-6).toUpperCase()}` : '#BL-NEW'}
+                {pendingOrderId
+                  ? `#BL-${pendingOrderId.slice(-6).toUpperCase()}`
+                  : "#BL-NEW"}
               </span>
             </div>
 
@@ -789,9 +962,13 @@ function CheckoutContent() {
                 <div className={styles.pickupIconBox}>
                   <Store size={14} strokeWidth={2} />
                 </div>
-                <h3 className={styles.pickupTitle}>Downtown Roastery Bar, Q.1</h3>
+                <h3 className={styles.pickupTitle}>
+                  Downtown Roastery Bar, Q.1
+                </h3>
               </div>
-              <p className={styles.pickupSubtitle}>Kệ Express Bar số 04 • Nhận tại quầy</p>
+              <p className={styles.pickupSubtitle}>
+                Kệ Express Bar số 04 • Nhận tại quầy
+              </p>
               <div className={styles.pickupEstimate}>
                 <span className={styles.pickupEstimateDot} />
                 <span>Chuẩn bị trong ~5 phút sau khi thanh toán</span>
@@ -801,8 +978,13 @@ function CheckoutContent() {
             {/* Danh sách món trong đơn hàng */}
             <div className={styles.itemsListContainer}>
               {items.map((item) => {
-                const isBakery = item.isBakery || item.name.toLowerCase().includes('bánh') || item.name.toLowerCase().includes('cheesecake') || item.name.toLowerCase().includes('tiramisu');
-                const isHot = item.temperature === 'hot' || item.temperature === 'HOT';
+                const isBakery =
+                  item.isBakery ||
+                  item.name.toLowerCase().includes("bánh") ||
+                  item.name.toLowerCase().includes("cheesecake") ||
+                  item.name.toLowerCase().includes("tiramisu");
+                const isHot =
+                  item.temperature === "hot" || item.temperature === "HOT";
 
                 return (
                   <div key={item.lineId} className={styles.itemRow}>
@@ -813,7 +995,7 @@ function CheckoutContent() {
                         fill
                         unoptimized
                         sizes="60px"
-                        style={{ objectFit: 'cover' }}
+                        style={{ objectFit: "cover" }}
                       />
                     </div>
 
@@ -829,7 +1011,7 @@ function CheckoutContent() {
                       <div className={styles.badgesGroup}>
                         {isBakery ? (
                           <span className={styles.attrBadge}>
-                            {item.servingStyle === 'Hâm nóng' ? (
+                            {item.servingStyle === "Hâm nóng" ? (
                               <>
                                 <Flame size={11} strokeWidth={2.2} />
                                 <span>Hâm nóng</span>
@@ -843,7 +1025,9 @@ function CheckoutContent() {
                           </span>
                         ) : (
                           <>
-                            <span className={styles.attrBadge}>Size {item.size}</span>
+                            <span className={styles.attrBadge}>
+                              Size {item.size}
+                            </span>
                             {isHot ? (
                               <span className={styles.attrBadge}>
                                 <Flame size={11} strokeWidth={2.2} />
@@ -869,10 +1053,15 @@ function CheckoutContent() {
 
                       {/* Toppings nếu có */}
                       {item.toppingNames && item.toppingNames.length > 0 && (
-                        <div className={styles.badgesGroup} style={{ paddingTop: 2 }}>
+                        <div
+                          className={styles.badgesGroup}
+                          style={{ paddingTop: 2 }}
+                        >
                           {item.toppingNames.map((tName) => (
                             <span key={tName} className={styles.toppingBadge}>
-                              <span style={{ fontSize: 10, fontWeight: 800 }}>+</span>
+                              <span style={{ fontSize: 10, fontWeight: 800 }}>
+                                +
+                              </span>
                               <span>{tName}</span>
                             </span>
                           ))}
@@ -889,7 +1078,8 @@ function CheckoutContent() {
                       {/* Số lượng */}
                       <div style={{ paddingTop: 2 }}>
                         <span className={styles.itemQuantityBadge}>
-                          SL: {String(item.quantity).padStart(2, '0')} {isBakery ? 'phần' : 'ly'}
+                          SL: {String(item.quantity).padStart(2, "0")}{" "}
+                          {isBakery ? "phần" : "ly"}
                         </span>
                       </div>
                     </div>
@@ -907,8 +1097,12 @@ function CheckoutContent() {
                   </div>
                   <div>
                     <div className={styles.voucherTitleRow}>
-                      <span className={styles.voucherCodeText}>{voucherCode}</span>
-                      <span className={styles.voucherAppliedPill}>Đã áp dụng</span>
+                      <span className={styles.voucherCodeText}>
+                        {voucherCode}
+                      </span>
+                      <span className={styles.voucherAppliedPill}>
+                        Đã áp dụng
+                      </span>
                     </div>
                     <p className={styles.voucherDescText}>
                       Giảm {vnd(discountAmount)} trên tổng hóa đơn
@@ -921,9 +1115,11 @@ function CheckoutContent() {
               </div>
             ) : (
               <div className={styles.noVoucherBox}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Tag size={14} style={{ color: '#a8a29e' }} />
-                  <span style={{ fontSize: 12, color: '#78716c' }}>Chưa áp dụng ưu đãi</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Tag size={14} style={{ color: "#a8a29e" }} />
+                  <span style={{ fontSize: 12, color: "#78716c" }}>
+                    Chưa áp dụng ưu đãi
+                  </span>
                 </div>
                 <Link href="/cart" className={styles.voucherChangeLink}>
                   Chọn mã trong Giỏ hàng
@@ -940,10 +1136,20 @@ function CheckoutContent() {
 
               {discountAmount > 0 && (
                 <div className={`${styles.pricingRow} ${styles.discountRow}`}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span
+                    style={{ display: "flex", alignItems: "center", gap: 6 }}
+                  >
                     <span>Khuyến mãi</span>
                     {voucherCode && (
-                      <span style={{ fontSize: 10, background: '#fef3c7', padding: '1px 6px', borderRadius: 4, border: '1px solid #fde68a' }}>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          background: "#fef3c7",
+                          padding: "1px 6px",
+                          borderRadius: 4,
+                          border: "1px solid #fde68a",
+                        }}
+                      >
                         {voucherCode.toUpperCase()}
                       </span>
                     )}
@@ -958,9 +1164,12 @@ function CheckoutContent() {
               </div>
 
               <div className={styles.loyaltyRow}>
-                <span style={{ color: '#57534e' }}>Tích luỹ hạt thưởng</span>
+                <span style={{ color: "#57534e" }}>Tích luỹ hạt thưởng</span>
                 <span className={styles.loyaltyBadge}>
-                  <Sparkles size={13} style={{ color: '#f59e0b', fill: '#fbbf24' }} />
+                  <Sparkles
+                    size={13}
+                    style={{ color: "#f59e0b", fill: "#fbbf24" }}
+                  />
                   <span>+{loyaltyPoints} Hạt Vàng</span>
                 </span>
               </div>
@@ -970,12 +1179,16 @@ function CheckoutContent() {
             <div className={styles.grandTotalBox}>
               <div className={styles.grandTotalRow}>
                 <div>
-                  <span className={styles.grandTotalLabel}>Tổng thanh toán:</span>
+                  <span className={styles.grandTotalLabel}>
+                    Tổng thanh toán:
+                  </span>
                 </div>
-                <span className={styles.grandTotalAmount}>{vnd(totalAmount)}</span>
+                <span className={styles.grandTotalAmount}>
+                  {vnd(totalAmount)}
+                </span>
               </div>
               <div className={styles.grandTotalSubtext}>
-                <Sparkles size={13} style={{ color: '#845326' }} />
+                <Sparkles size={13} style={{ color: "#845326" }} />
                 <span>Nhận +{loyaltyPoints} Hạt Vàng khi đơn hoàn tất</span>
               </div>
             </div>
@@ -1004,12 +1217,18 @@ function CheckoutContent() {
 
             {/* Thông báo lỗi thanh toán nếu có */}
             {checkoutError && (
-              <div className={styles.errorBox} role="alert" data-testid="payment-error">
+              <div
+                className={styles.errorBox}
+                role="alert"
+                data-testid="payment-error"
+              >
                 <div className={styles.errorIcon}>
                   <AlertCircle size={18} strokeWidth={2.5} />
                 </div>
                 <div className={styles.errorContent}>
-                  <h3 className={styles.errorTitle}>Thanh toán không thành công</h3>
+                  <h3 className={styles.errorTitle}>
+                    Thanh toán không thành công
+                  </h3>
                   <p className={styles.errorText}>{checkoutError}</p>
                   <div className={styles.errorIdempTag}>
                     Khóa Idempotency: {currentIdempKeyDisplay.slice(0, 20)}...
@@ -1040,32 +1259,56 @@ function CheckoutContent() {
             <div className={styles.methodsContainer}>
               {/* ── Lựa chọn 1: Chuyển khoản VietQR / Ví điện tử [Mặc định] ── */}
               <div
-                onClick={() => setSelectedMethod('EWALLET')}
-                className={`${styles.methodCard} ${selectedMethod === 'EWALLET' ? styles.methodCardActive : ''}`}
+                onClick={() => setSelectedMethod("EWALLET")}
+                className={`${styles.methodCard} ${
+                  selectedMethod === "EWALLET" ? styles.methodCardActive : ""
+                }`}
                 data-testid="payment-method-wallet"
               >
                 <div className={styles.methodHeader}>
                   <div className={styles.methodHeaderLeft}>
                     <div
-                      className={`${styles.radioCircle} ${selectedMethod === 'EWALLET' ? styles.radioCircleActive : ''}`}
+                      className={`${styles.radioCircle} ${
+                        selectedMethod === "EWALLET"
+                          ? styles.radioCircleActive
+                          : ""
+                      }`}
                     >
-                      {selectedMethod === 'EWALLET' && <Check size={12} strokeWidth={3} />}
+                      {selectedMethod === "EWALLET" && (
+                        <Check size={12} strokeWidth={3} />
+                      )}
                     </div>
 
                     <div>
                       <div className={styles.methodTitleGroup}>
-                        <span className={styles.methodTitle}>Chuyển khoản VietQR / Ví điện tử</span>
-                        <span className={styles.recommendedTag}>Khuyên dùng</span>
+                        <span className={styles.methodTitle}>
+                          Chuyển khoản VietQR / Ví điện tử
+                        </span>
+                        <span className={styles.recommendedTag}>
+                          Khuyên dùng
+                        </span>
                       </div>
                       <p className={styles.methodDesc}>
-                        Quét mã QR bằng hơn 40 app Ngân hàng (MB, VCB, Techcombank...) hoặc Ví MoMo, ZaloPay
+                        Quét mã QR bằng hơn 40 app Ngân hàng (MB, VCB,
+                        Techcombank...) hoặc Ví MoMo, ZaloPay
                       </p>
                     </div>
                   </div>
 
                   <div className={styles.methodBadgesRight}>
                     <span className={styles.zalopayPill}>
-                      <span style={{ width: 6, height: 6, minWidth: 6, minHeight: 6, borderRadius: '50%', background: '#0068ff', display: 'inline-block', flexShrink: 0 }} />
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          minWidth: 6,
+                          minHeight: 6,
+                          borderRadius: "50%",
+                          background: "#0068ff",
+                          display: "inline-block",
+                          flexShrink: 0,
+                        }}
+                      />
                       ZaloPay Sandbox
                     </span>
                     <span className={styles.vietqrPill}>VietQR</span>
@@ -1073,83 +1316,180 @@ function CheckoutContent() {
                 </div>
 
                 {/* Khối con mở rộng khi chọn EWALLET */}
-                {selectedMethod === 'EWALLET' && (
-                  <div className={styles.methodExpandedArea} onClick={(e) => e.stopPropagation()}>
+                {selectedMethod === "EWALLET" && (
+                  <div
+                    className={styles.methodExpandedArea}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {/* Tabs chuyển đổi Provider */}
                     <div className={styles.providerTabs}>
                       <button
                         type="button"
-                        onClick={() => setEwalletProvider('ZALOPAY')}
-                        className={`${styles.providerTabBtn} ${ewalletProvider === 'ZALOPAY' ? styles.providerTabActiveZalo : ''}`}
+                        onClick={() => setEwalletProvider("ZALOPAY")}
+                        className={`${styles.providerTabBtn} ${
+                          ewalletProvider === "ZALOPAY"
+                            ? styles.providerTabActiveZalo
+                            : ""
+                        }`}
                       >
                         <span className={styles.tabDot} />
                         <span>Ví ZaloPay Sandbox (VNG)</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => setEwalletProvider('VIETQR')}
-                        className={`${styles.providerTabBtn} ${ewalletProvider === 'VIETQR' ? styles.providerTabActiveMB : ''}`}
+                        onClick={() => setEwalletProvider("VIETQR")}
+                        className={`${styles.providerTabBtn} ${
+                          ewalletProvider === "VIETQR"
+                            ? styles.providerTabActiveMB
+                            : ""
+                        }`}
                       >
                         <span>Chuyển khoản VietQR (MB Bank)</span>
                       </button>
                     </div>
 
                     {/* Nội dung Provider ZaloPay Sandbox */}
-                    {ewalletProvider === 'ZALOPAY' ? (
+                    {ewalletProvider === "ZALOPAY" ? (
                       <div className={styles.qrTransferLayout}>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                          }}
+                        >
                           <div className={styles.zalopayBrandHeader}>
-                            <span style={{ width: 6, height: 6, minWidth: 6, minHeight: 6, borderRadius: '50%', background: '#0068ff', display: 'inline-block', flexShrink: 0 }} />
-                            <span className={styles.zalopayBrandText}>ZaloPay Sandbox</span>
+                            <span
+                              style={{
+                                width: 6,
+                                height: 6,
+                                minWidth: 6,
+                                minHeight: 6,
+                                borderRadius: "50%",
+                                background: "#0068ff",
+                                display: "inline-block",
+                                flexShrink: 0,
+                              }}
+                            />
+                            <span className={styles.zalopayBrandText}>
+                              ZaloPay Sandbox
+                            </span>
                           </div>
                           <div className={styles.zalopayQrBox}>
                             <Image
                               src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(
-                                `/gateway/zalopay?orderId=${pendingOrderId || 'NEW'}&amount=${totalAmount}`
+                                `/gateway/zalopay?orderId=${
+                                  pendingOrderId || "NEW"
+                                }&amount=${totalAmount}`
                               )}`}
                               alt="ZaloPay Sandbox QR Code"
                               fill
                               unoptimized
                               sizes="176px"
-                              style={{ objectFit: 'contain', padding: 6 }}
+                              style={{ objectFit: "contain", padding: 6 }}
                             />
                           </div>
                           <span className={styles.qrHelperText}>
-                            <QrCode size={11} style={{ color: '#0068ff' }} />
+                            <QrCode size={11} style={{ color: "#0068ff" }} />
                             Quét bằng app ZaloPay Sandbox hoặc Zalo
                           </span>
                         </div>
 
                         <div className={styles.bankingInfoBox}>
-                          <div className={styles.bankingCardTable} style={{ backgroundColor: '#f0f7ff', borderColor: '#cce4ff' }}>
-                            <div className={styles.bankingRow} style={{ borderColor: '#d8eafd' }}>
-                              <span className={styles.bankingLabel}>Cổng thanh toán:</span>
-                              <span className={styles.bankingValue} style={{ color: '#0068ff' }}>
+                          <div
+                            className={styles.bankingCardTable}
+                            style={{
+                              backgroundColor: "#f0f7ff",
+                              borderColor: "#cce4ff",
+                            }}
+                          >
+                            <div
+                              className={styles.bankingRow}
+                              style={{ borderColor: "#d8eafd" }}
+                            >
+                              <span className={styles.bankingLabel}>
+                                Cổng thanh toán:
+                              </span>
+                              <span
+                                className={styles.bankingValue}
+                                style={{ color: "#0068ff" }}
+                              >
                                 ZaloPay Sandbox (VNG) • LIVE
                               </span>
                             </div>
-                            <div className={styles.bankingRow} style={{ borderColor: '#d8eafd' }}>
-                              <span className={styles.bankingLabel}>Mã giao dịch:</span>
-                              <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 11 }}>
-                                {pendingOrderId ? `zp_${pendingOrderId}` : 'zp_sandbox_live'}
+                            <div
+                              className={styles.bankingRow}
+                              style={{ borderColor: "#d8eafd" }}
+                            >
+                              <span className={styles.bankingLabel}>
+                                Mã giao dịch:
+                              </span>
+                              <span
+                                style={{
+                                  fontFamily: "monospace",
+                                  fontWeight: 700,
+                                  fontSize: 11,
+                                }}
+                              >
+                                {pendingOrderId
+                                  ? `zp_${pendingOrderId}`
+                                  : "zp_sandbox_live"}
                               </span>
                             </div>
-                            <div className={styles.bankingRow} style={{ borderColor: '#d8eafd' }}>
-                              <span className={styles.bankingLabel}>Số tiền thanh toán:</span>
-                              <span style={{ fontWeight: 800, color: '#0068ff', fontSize: 13 }}>
+                            <div
+                              className={styles.bankingRow}
+                              style={{ borderColor: "#d8eafd" }}
+                            >
+                              <span className={styles.bankingLabel}>
+                                Số tiền thanh toán:
+                              </span>
+                              <span
+                                style={{
+                                  fontWeight: 800,
+                                  color: "#0068ff",
+                                  fontSize: 13,
+                                }}
+                              >
                                 {vnd(totalAmount)}
                               </span>
                             </div>
                             <div className={styles.bankingRow}>
-                              <span className={styles.bankingLabel}>Trạng thái đồng bộ:</span>
-                              <span style={{ fontSize: 11, color: '#57534e', display: 'flex', alignItems: 'center', gap: 4 }}>
-                                <span style={{ width: 6, height: 6, minWidth: 6, minHeight: 6, borderRadius: '50%', background: '#f59e0b', display: 'inline-block', flexShrink: 0 }} />
+                              <span className={styles.bankingLabel}>
+                                Trạng thái đồng bộ:
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  color: "#57534e",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 4,
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    width: 6,
+                                    height: 6,
+                                    minWidth: 6,
+                                    minHeight: 6,
+                                    borderRadius: "50%",
+                                    background: "#f59e0b",
+                                    display: "inline-block",
+                                    flexShrink: 0,
+                                  }}
+                                />
                                 Lắng nghe Webhook &amp; Polling...
                               </span>
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 8,
+                            }}
+                          >
                             <button
                               type="button"
                               onClick={handleOpenZaloPaySandbox}
@@ -1157,7 +1497,9 @@ function CheckoutContent() {
                               className={styles.zalopayOpenBtn}
                             >
                               <ExternalLink size={13} />
-                              <span>Mở Cổng Thanh Toán ZaloPay (Sandbox Web)</span>
+                              <span>
+                                Mở Cổng Thanh Toán ZaloPay (Sandbox Web)
+                              </span>
                             </button>
 
                             <button
@@ -1172,10 +1514,27 @@ function CheckoutContent() {
                             </button>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#2c5282', backgroundColor: '#ebf8ff', padding: '10px 12px', borderRadius: 10, border: '1px solid #bee3f8' }}>
-                            <ShieldCheck size={14} style={{ color: '#0068ff', flexShrink: 0 }} />
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 6,
+                              fontSize: 11,
+                              color: "#2c5282",
+                              backgroundColor: "#ebf8ff",
+                              padding: "10px 12px",
+                              borderRadius: 10,
+                              border: "1px solid #bee3f8",
+                            }}
+                          >
+                            <ShieldCheck
+                              size={14}
+                              style={{ color: "#0068ff", flexShrink: 0 }}
+                            />
                             <span>
-                              Quét mã trên ứng dụng hoặc bấm nút thanh toán. Hệ thống sẽ tự động đối soát và pha chế ngay khi hoàn tất.
+                              Quét mã trên ứng dụng hoặc bấm nút thanh toán. Hệ
+                              thống sẽ tự động đối soát và pha chế ngay khi hoàn
+                              tất.
                             </span>
                           </div>
                         </div>
@@ -1183,19 +1542,27 @@ function CheckoutContent() {
                     ) : (
                       /* Nội dung Provider VietQR MB Bank */
                       <div className={styles.qrTransferLayout}>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                          }}
+                        >
                           <div className={styles.qrImageBox}>
                             <Image
-                              src={`https://img.vietqr.io/image/MB-0987654321-compact2.png?amount=${totalAmount}&addInfo=BREWLITE_${pendingOrderId || 'ORDER'}&accountName=BREWLITE%20ROASTERY`}
+                              src={`https://img.vietqr.io/image/MB-0987654321-compact2.png?amount=${totalAmount}&addInfo=BREWLITE_${
+                                pendingOrderId || "ORDER"
+                              }&accountName=BREWLITE%20ROASTERY`}
                               alt="VietQR MB Bank"
                               fill
                               unoptimized
                               sizes="170px"
-                              style={{ objectFit: 'contain', padding: 4 }}
+                              style={{ objectFit: "contain", padding: 4 }}
                             />
                           </div>
                           <span className={styles.qrHelperText}>
-                            <QrCode size={11} style={{ color: '#845326' }} />
+                            <QrCode size={11} style={{ color: "#845326" }} />
                             Tự động điền số tiền & nội dung
                           </span>
                         </div>
@@ -1203,26 +1570,57 @@ function CheckoutContent() {
                         <div className={styles.bankingInfoBox}>
                           <div className={styles.bankingCardTable}>
                             <div className={styles.bankingRow}>
-                              <span className={styles.bankingLabel}>Ngân hàng nhận:</span>
-                              <span className={styles.bankingValue}>MB Bank (Ngân hàng Quân Đội)</span>
+                              <span className={styles.bankingLabel}>
+                                Ngân hàng nhận:
+                              </span>
+                              <span className={styles.bankingValue}>
+                                MB Bank (Ngân hàng Quân Đội)
+                              </span>
                             </div>
                             <div className={styles.bankingRow}>
-                              <span className={styles.bankingLabel}>Chủ tài khoản:</span>
-                              <span className={styles.bankingValue}>BREWLITE ROASTERY</span>
+                              <span className={styles.bankingLabel}>
+                                Chủ tài khoản:
+                              </span>
+                              <span className={styles.bankingValue}>
+                                BREWLITE ROASTERY
+                              </span>
                             </div>
                             <div className={styles.bankingRow}>
-                              <span className={styles.bankingLabel}>Số tài khoản:</span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: 13 }}>0987654321</span>
+                              <span className={styles.bankingLabel}>
+                                Số tài khoản:
+                              </span>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontFamily: "monospace",
+                                    fontWeight: 800,
+                                    fontSize: 13,
+                                  }}
+                                >
+                                  0987654321
+                                </span>
                                 <button
                                   type="button"
-                                  onClick={() => handleCopy('0987654321', 'accountNumber')}
+                                  onClick={() =>
+                                    handleCopy("0987654321", "accountNumber")
+                                  }
                                   className={styles.copyBtn}
                                 >
-                                  {copiedField === 'accountNumber' ? (
+                                  {copiedField === "accountNumber" ? (
                                     <>
-                                      <CheckCheck size={11} style={{ color: '#16a34a' }} />
-                                      <span style={{ color: '#16a34a' }}>Đã chép</span>
+                                      <CheckCheck
+                                        size={11}
+                                        style={{ color: "#16a34a" }}
+                                      />
+                                      <span style={{ color: "#16a34a" }}>
+                                        Đã chép
+                                      </span>
                                     </>
                                   ) : (
                                     <>
@@ -1234,24 +1632,62 @@ function CheckoutContent() {
                               </div>
                             </div>
                             <div className={styles.bankingRow}>
-                              <span className={styles.bankingLabel}>Số tiền chuyển:</span>
-                              <span style={{ fontWeight: 800, color: '#a47148', fontSize: 13 }}>{vnd(totalAmount)}</span>
+                              <span className={styles.bankingLabel}>
+                                Số tiền chuyển:
+                              </span>
+                              <span
+                                style={{
+                                  fontWeight: 800,
+                                  color: "#a47148",
+                                  fontSize: 13,
+                                }}
+                              >
+                                {vnd(totalAmount)}
+                              </span>
                             </div>
                             <div className={styles.bankingRow}>
-                              <span className={styles.bankingLabel}>Nội dung chuyển:</span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 11, background: '#ffffff', padding: '2px 6px', borderRadius: 4, border: '1px solid #e2d8cc' }}>
-                                  BREWLITE_{pendingOrderId || 'NEW'}
+                              <span className={styles.bankingLabel}>
+                                Nội dung chuyển:
+                              </span>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontFamily: "monospace",
+                                    fontWeight: 700,
+                                    fontSize: 11,
+                                    background: "#ffffff",
+                                    padding: "2px 6px",
+                                    borderRadius: 4,
+                                    border: "1px solid #e2d8cc",
+                                  }}
+                                >
+                                  BREWLITE_{pendingOrderId || "NEW"}
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => handleCopy(`BREWLITE_${pendingOrderId || 'NEW'}`, 'memo')}
+                                  onClick={() =>
+                                    handleCopy(
+                                      `BREWLITE_${pendingOrderId || "NEW"}`,
+                                      "memo"
+                                    )
+                                  }
                                   className={styles.copyBtn}
                                 >
-                                  {copiedField === 'memo' ? (
+                                  {copiedField === "memo" ? (
                                     <>
-                                      <CheckCheck size={11} style={{ color: '#16a34a' }} />
-                                      <span style={{ color: '#16a34a' }}>Đã chép</span>
+                                      <CheckCheck
+                                        size={11}
+                                        style={{ color: "#16a34a" }}
+                                      />
+                                      <span style={{ color: "#16a34a" }}>
+                                        Đã chép
+                                      </span>
                                     </>
                                   ) : (
                                     <>
@@ -1264,10 +1700,27 @@ function CheckoutContent() {
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#654e44', backgroundColor: '#f5ede2', padding: '10px 12px', borderRadius: 10, border: '1px solid #eae0d2' }}>
-                            <ShieldCheck size={14} style={{ color: '#15803d', flexShrink: 0 }} />
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 6,
+                              fontSize: 11,
+                              color: "#654e44",
+                              backgroundColor: "#f5ede2",
+                              padding: "10px 12px",
+                              borderRadius: 10,
+                              border: "1px solid #eae0d2",
+                            }}
+                          >
+                            <ShieldCheck
+                              size={14}
+                              style={{ color: "#15803d", flexShrink: 0 }}
+                            />
                             <span>
-                              Sau khi hoàn tất chuyển khoản, bấm nút &quot;Xác nhận đã chuyển khoản&quot; bên dưới để Barista bắt đầu pha chế ngay.
+                              Sau khi hoàn tất chuyển khoản, bấm nút &quot;Xác
+                              nhận đã chuyển khoản&quot; bên dưới để Barista bắt
+                              đầu pha chế ngay.
                             </span>
                           </div>
                         </div>
@@ -1279,21 +1732,40 @@ function CheckoutContent() {
 
               {/* ── Lựa chọn 2: Thẻ tín dụng / Ghi nợ ── */}
               <div
-                onClick={() => setSelectedMethod('BANK_CARD')}
-                className={`${styles.methodCard} ${selectedMethod === 'BANK_CARD' ? styles.methodCardActive : ''}`}
+                onClick={() => setSelectedMethod("BANK_CARD")}
+                className={`${styles.methodCard} ${
+                  selectedMethod === "BANK_CARD" ? styles.methodCardActive : ""
+                }`}
               >
                 <div className={styles.methodHeader}>
                   <div className={styles.methodHeaderLeft}>
                     <div
-                      className={`${styles.radioCircle} ${selectedMethod === 'BANK_CARD' ? styles.radioCircleActive : ''}`}
+                      className={`${styles.radioCircle} ${
+                        selectedMethod === "BANK_CARD"
+                          ? styles.radioCircleActive
+                          : ""
+                      }`}
                     >
-                      {selectedMethod === 'BANK_CARD' && <Check size={12} strokeWidth={3} />}
+                      {selectedMethod === "BANK_CARD" && (
+                        <Check size={12} strokeWidth={3} />
+                      )}
                     </div>
 
                     <div>
                       <div className={styles.methodTitleGroup}>
-                        <span className={styles.methodTitle}>Thẻ tín dụng / Ghi nợ</span>
-                        <span style={{ fontSize: 10, fontWeight: 700, background: '#efeae2', color: '#654e44', padding: '2px 8px', borderRadius: 9999 }}>
+                        <span className={styles.methodTitle}>
+                          Thẻ tín dụng / Ghi nợ
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            background: "#efeae2",
+                            color: "#654e44",
+                            padding: "2px 8px",
+                            borderRadius: 9999,
+                          }}
+                        >
                           Napas • Visa • Master
                         </span>
                       </div>
@@ -1303,14 +1775,28 @@ function CheckoutContent() {
                     </div>
                   </div>
 
-                  <div style={{ width: 32, height: 32, borderRadius: 8, background: '#efece8', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#44403c' }}>
+                  <div
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 8,
+                      background: "#efece8",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "#44403c",
+                    }}
+                  >
                     <CreditCard size={18} />
                   </div>
                 </div>
 
                 {/* Khối con mở rộng khi chọn BANK_CARD */}
-                {selectedMethod === 'BANK_CARD' && (
-                  <div className={styles.methodExpandedArea} onClick={(e) => e.stopPropagation()}>
+                {selectedMethod === "BANK_CARD" && (
+                  <div
+                    className={styles.methodExpandedArea}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {/* Thẻ Ngân Hàng Ảo Trực Quan 3D */}
                     <div className={styles.virtualCard}>
                       <div className={styles.cardCircleOverlay1} />
@@ -1323,43 +1809,96 @@ function CheckoutContent() {
                           <div className={styles.emvLine} />
                         </div>
 
-                        <div style={{ textAlign: 'right' }}>
-                          {cardBrand === 'visa' && (
-                            <span style={{ fontFamily: 'sans-serif', fontStyle: 'italic', fontWeight: 900, fontSize: 20, letterSpacing: '0.08em', color: '#ffffff' }}>
+                        <div style={{ textAlign: "right" }}>
+                          {cardBrand === "visa" && (
+                            <span
+                              style={{
+                                fontFamily: "sans-serif",
+                                fontStyle: "italic",
+                                fontWeight: 900,
+                                fontSize: 20,
+                                letterSpacing: "0.08em",
+                                color: "#ffffff",
+                              }}
+                            >
                               VISA
                             </span>
                           )}
-                          {cardBrand === 'mastercard' && (
-                            <div style={{ display: 'flex', alignItems: 'center' }}>
-                              <div style={{ width: 22, height: 22, borderRadius: '50%', background: '#eb001b', opacity: 0.9, marginRight: -8 }} />
-                              <div style={{ width: 22, height: 22, borderRadius: '50%', background: '#f79e1b', opacity: 0.9 }} />
+                          {cardBrand === "mastercard" && (
+                            <div
+                              style={{ display: "flex", alignItems: "center" }}
+                            >
+                              <div
+                                style={{
+                                  width: 22,
+                                  height: 22,
+                                  borderRadius: "50%",
+                                  background: "#eb001b",
+                                  opacity: 0.9,
+                                  marginRight: -8,
+                                }}
+                              />
+                              <div
+                                style={{
+                                  width: 22,
+                                  height: 22,
+                                  borderRadius: "50%",
+                                  background: "#f79e1b",
+                                  opacity: 0.9,
+                                }}
+                              />
                             </div>
                           )}
-                          {cardBrand === 'napas' && (
-                            <span style={{ fontSize: 12, fontWeight: 800, background: '#ffffff', color: '#e31e24', padding: '2px 6px', borderRadius: 4 }}>
+                          {cardBrand === "napas" && (
+                            <span
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 800,
+                                background: "#ffffff",
+                                color: "#e31e24",
+                                padding: "2px 6px",
+                                borderRadius: 4,
+                              }}
+                            >
                               NAPAS
                             </span>
                           )}
-                          {cardBrand === 'card' && (
-                            <span style={{ fontFamily: 'monospace', fontSize: 11, color: '#d6d3d1' }}>BREWLITE PAY</span>
+                          {cardBrand === "card" && (
+                            <span
+                              style={{
+                                fontFamily: "monospace",
+                                fontSize: 11,
+                                color: "#d6d3d1",
+                              }}
+                            >
+                              BREWLITE PAY
+                            </span>
                           )}
                         </div>
                       </div>
 
                       {/* Số thẻ */}
                       <div className={styles.cardNumberDisplay}>
-                        {cardNumber || '•••• •••• •••• ••••'}
+                        {cardNumber || "•••• •••• •••• ••••"}
                       </div>
 
                       {/* Tên chủ thẻ & Ngày hết hạn */}
                       <div className={styles.cardBottomRow}>
                         <div>
-                          <span className={styles.cardBottomLabel}>Chủ thẻ</span>
-                          <span className={styles.cardBottomVal}>{cardName || 'BREWLITE GUEST'}</span>
+                          <span className={styles.cardBottomLabel}>
+                            Chủ thẻ
+                          </span>
+                          <span className={styles.cardBottomVal}>
+                            {cardName || "BREWLITE GUEST"}
+                          </span>
                         </div>
-                        <div style={{ textAlign: 'right' }}>
-                          <span className={styles.cardBottomLabel}>Hết hạn</span>
-                          <span className={styles.cardBottomVal}>{cardExpiry || '12/28'}</span>
+                        <div style={{ textAlign: "right" }}>
+                          <span className={styles.cardBottomLabel}>
+                            Hết hạn
+                          </span>
+                          <span className={styles.cardBottomVal}>
+                            {cardExpiry || "12/28"}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -1367,13 +1906,20 @@ function CheckoutContent() {
                     {/* Form nhập thông tin thẻ */}
                     <div className={styles.cardForm}>
                       <div>
-                        <label className={styles.formLabel}>Số thẻ tín dụng / ghi nợ</label>
+                        <label className={styles.formLabel}>
+                          Số thẻ tín dụng / ghi nợ
+                        </label>
                         <input
                           type="text"
                           value={cardNumber}
                           onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, '').slice(0, 16);
-                            const formatted = val.replace(/(\d{4})(?=\d)/g, '$1 ');
+                            const val = e.target.value
+                              .replace(/\D/g, "")
+                              .slice(0, 16);
+                            const formatted = val.replace(
+                              /(\d{4})(?=\d)/g,
+                              "$1 "
+                            );
                             setCardNumber(formatted);
                           }}
                           placeholder="4242 4242 4242 4242"
@@ -1384,65 +1930,102 @@ function CheckoutContent() {
 
                       <div className={styles.cardInputsGrid}>
                         <div>
-                          <label className={styles.formLabel}>Ngày hết hạn (MM/YY)</label>
+                          <label className={styles.formLabel}>
+                            Ngày hết hạn (MM/YY)
+                          </label>
                           <input
                             type="text"
                             value={cardExpiry}
                             onChange={(e) => {
-                              const val = e.target.value.replace(/\D/g, '').slice(0, 4);
-                              const formatted = val.length > 2 ? `${val.slice(0, 2)}/${val.slice(2)}` : val;
+                              const val = e.target.value
+                                .replace(/\D/g, "")
+                                .slice(0, 4);
+                              const formatted =
+                                val.length > 2
+                                  ? `${val.slice(0, 2)}/${val.slice(2)}`
+                                  : val;
                               setCardExpiry(formatted);
                             }}
                             placeholder="12/28"
                             maxLength={5}
                             className={styles.formInput}
-                            style={{ textAlign: 'center' }}
+                            style={{ textAlign: "center" }}
                           />
                         </div>
 
                         <div>
-                          <label className={styles.formLabel}>Mã bảo mật CVC / CVV</label>
+                          <label className={styles.formLabel}>
+                            Mã bảo mật CVC / CVV
+                          </label>
                           <input
                             type="password"
                             value={cardCvc}
-                            onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                            onChange={(e) =>
+                              setCardCvc(
+                                e.target.value.replace(/\D/g, "").slice(0, 4)
+                              )
+                            }
                             placeholder="•••"
                             maxLength={4}
                             className={styles.formInput}
-                            style={{ textAlign: 'center' }}
+                            style={{ textAlign: "center" }}
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className={styles.formLabel}>Tên in trên thẻ (không dấu)</label>
+                        <label className={styles.formLabel}>
+                          Tên in trên thẻ (không dấu)
+                        </label>
                         <input
                           type="text"
                           value={cardName}
-                          onChange={(e) => setCardName(e.target.value.toUpperCase())}
+                          onChange={(e) =>
+                            setCardName(e.target.value.toUpperCase())
+                          }
                           placeholder="NGUYEN VAN A"
                           className={styles.formInput}
-                          style={{ textTransform: 'uppercase', fontFamily: 'inherit' }}
+                          style={{
+                            textTransform: "uppercase",
+                            fontFamily: "inherit",
+                          }}
                         />
                       </div>
 
-                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 4 }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          paddingTop: 4,
+                        }}
+                      >
                         <button
                           type="button"
                           onClick={() => {
-                            setCardNumber('4242 4242 4242 4242');
-                            setCardExpiry('12/28');
-                            setCardCvc('888');
-                            setCardName('BREWLITE TEST CARD');
+                            setCardNumber("4242 4242 4242 4242");
+                            setCardExpiry("12/28");
+                            setCardCvc("888");
+                            setCardName("BREWLITE TEST CARD");
                           }}
                           className={styles.quickFillCardBtn}
                         >
-                          <Sparkles size={13} style={{ color: '#a47148' }} />
+                          <Sparkles size={13} style={{ color: "#a47148" }} />
                           <span>Điền nhanh thẻ test Stripe (4242...)</span>
                         </button>
 
-                        <span style={{ fontSize: 10, color: '#78716c', display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <ShieldCheck size={12} style={{ color: '#15803d' }} />
+                        <span
+                          style={{
+                            fontSize: 10,
+                            color: "#78716c",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 4,
+                          }}
+                        >
+                          <ShieldCheck size={12} style={{ color: "#15803d" }} />
                           Mã hóa PCI-DSS & 3D Secure
                         </span>
                       </div>
@@ -1453,21 +2036,40 @@ function CheckoutContent() {
 
               {/* ── Lựa chọn 3: Apple Pay & Google Wallet ── */}
               <div
-                onClick={() => setSelectedMethod('APPLE_PAY')}
-                className={`${styles.methodCard} ${selectedMethod === 'APPLE_PAY' ? styles.methodCardActive : ''}`}
+                onClick={() => setSelectedMethod("APPLE_PAY")}
+                className={`${styles.methodCard} ${
+                  selectedMethod === "APPLE_PAY" ? styles.methodCardActive : ""
+                }`}
               >
                 <div className={styles.methodHeader}>
                   <div className={styles.methodHeaderLeft}>
                     <div
-                      className={`${styles.radioCircle} ${selectedMethod === 'APPLE_PAY' ? styles.radioCircleActive : ''}`}
+                      className={`${styles.radioCircle} ${
+                        selectedMethod === "APPLE_PAY"
+                          ? styles.radioCircleActive
+                          : ""
+                      }`}
                     >
-                      {selectedMethod === 'APPLE_PAY' && <Check size={12} strokeWidth={3} />}
+                      {selectedMethod === "APPLE_PAY" && (
+                        <Check size={12} strokeWidth={3} />
+                      )}
                     </div>
 
                     <div>
                       <div className={styles.methodTitleGroup}>
-                        <span className={styles.methodTitle}>Apple Pay & Google Wallet</span>
-                        <span style={{ fontSize: 10, fontWeight: 700, background: '#efeae2', color: '#654e44', padding: '2px 8px', borderRadius: 9999 }}>
+                        <span className={styles.methodTitle}>
+                          Apple Pay & Google Wallet
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            background: "#efeae2",
+                            color: "#654e44",
+                            padding: "2px 8px",
+                            borderRadius: 9999,
+                          }}
+                        >
                           1-Chạm
                         </span>
                       </div>
@@ -1477,36 +2079,100 @@ function CheckoutContent() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', padding: '4px 8px', borderRadius: 6, background: '#000000', color: '#ffffff' }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      padding: "4px 8px",
+                      borderRadius: 6,
+                      background: "#000000",
+                      color: "#ffffff",
+                    }}
+                  >
                     <ApplePayLogo />
                   </div>
                 </div>
 
                 {/* Khối con mở rộng khi chọn APPLE_PAY */}
-                {selectedMethod === 'APPLE_PAY' && (
-                  <div className={styles.methodExpandedArea} onClick={(e) => e.stopPropagation()}>
+                {selectedMethod === "APPLE_PAY" && (
+                  <div
+                    className={styles.methodExpandedArea}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <div className={styles.walletBox}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{ width: 38, height: 28, borderRadius: 6, background: '#1c130d', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: 38,
+                            height: 28,
+                            borderRadius: 6,
+                            background: "#1c130d",
+                            color: "#ffffff",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
                           <AppleLogo />
                         </div>
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: 12, color: '#1a120b', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <div
+                            style={{
+                              fontWeight: 700,
+                              fontSize: 12,
+                              color: "#1a120b",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 6,
+                            }}
+                          >
                             <span>Techcombank Visa (Apple Wallet)</span>
-                            <span style={{ fontSize: 9, background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 9999, fontWeight: 700 }}>
+                            <span
+                              style={{
+                                fontSize: 9,
+                                background: "#dcfce7",
+                                color: "#166534",
+                                padding: "1px 6px",
+                                borderRadius: 9999,
+                                fontWeight: 700,
+                              }}
+                            >
                               Mặc định
                             </span>
                           </div>
-                          <p style={{ margin: '2px 0 0 0', fontSize: 11, color: '#78716c', fontFamily: 'monospace' }}>•••• 8899</p>
+                          <p
+                            style={{
+                              margin: "2px 0 0 0",
+                              fontSize: 11,
+                              color: "#78716c",
+                              fontFamily: "monospace",
+                            }}
+                          >
+                            •••• 8899
+                          </p>
                         </div>
                       </div>
-                      <span style={{ fontWeight: 800, fontSize: 13, color: '#845326' }}>{vnd(totalAmount)}</span>
+                      <span
+                        style={{
+                          fontWeight: 800,
+                          fontSize: 13,
+                          color: "#845326",
+                        }}
+                      >
+                        {vnd(totalAmount)}
+                      </span>
                     </div>
 
                     <div className={styles.walletExpressBtns}>
                       <button
                         type="button"
-                        onClick={() => triggerBiometric('APPLE_PAY')}
+                        onClick={() => triggerBiometric("APPLE_PAY")}
                         className={styles.applePayBtn}
                       >
                         <ApplePayLogo style={{ height: 18 }} />
@@ -1515,17 +2181,41 @@ function CheckoutContent() {
 
                       <button
                         type="button"
-                        onClick={() => triggerBiometric('GOOGLE_PAY')}
+                        onClick={() => triggerBiometric("GOOGLE_PAY")}
                         className={styles.googlePayBtn}
                       >
-                        <span style={{ fontWeight: 900, color: '#2563eb', fontSize: 16 }}>G</span>
+                        <span
+                          style={{
+                            fontWeight: 900,
+                            color: "#2563eb",
+                            fontSize: 16,
+                          }}
+                        >
+                          G
+                        </span>
                         <span>Pay 1-Chạm</span>
                       </button>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 11, color: '#654e44', background: '#faf5ee', padding: '8px 12px', borderRadius: 8, border: '1px solid #ede4d8' }}>
-                      <ScanFace size={13} style={{ color: '#845326' }} />
-                      <span>Chạm để kích hoạt xác thực Face ID / Vân tay không cần nhập thông tin</span>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                        fontSize: 11,
+                        color: "#654e44",
+                        background: "#faf5ee",
+                        padding: "8px 12px",
+                        borderRadius: 8,
+                        border: "1px solid #ede4d8",
+                      }}
+                    >
+                      <ScanFace size={13} style={{ color: "#845326" }} />
+                      <span>
+                        Chạm để kích hoạt xác thực Face ID / Vân tay không cần
+                        nhập thông tin
+                      </span>
                     </div>
                   </div>
                 )}
@@ -1538,11 +2228,28 @@ function CheckoutContent() {
                 <ShieldCheck size={18} strokeWidth={2} />
               </div>
               <div>
-                <h3 style={{ fontSize: 13, fontWeight: 700, color: '#1a120b', margin: 0 }}>
+                <h3
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: "#1a120b",
+                    margin: 0,
+                  }}
+                >
                   Cam kết Trải nghiệm 100% Cashless
                 </h3>
-                <p style={{ fontSize: 12, color: '#57534e', margin: '4px 0 0 0', lineHeight: 1.5 }}>
-                  BrewLite vận hành mô hình không dùng tiền mặt nhằm tối ưu tốc độ phục vụ và giữ quầy bar sạch sẽ, thơm mùi hạt rang. Mọi giao dịch được mã hóa PCI-DSS cấp độ 1 và gửi lệnh tự động đến Barista ngay lập tức.
+                <p
+                  style={{
+                    fontSize: 12,
+                    color: "#57534e",
+                    margin: "4px 0 0 0",
+                    lineHeight: 1.5,
+                  }}
+                >
+                  BrewLite vận hành mô hình không dùng tiền mặt nhằm tối ưu tốc
+                  độ phục vụ và giữ quầy bar sạch sẽ, thơm mùi hạt rang. Mọi
+                  giao dịch được mã hóa PCI-DSS cấp độ 1 và gửi lệnh tự động đến
+                  Barista ngay lập tức.
                 </p>
               </div>
             </div>
@@ -1556,7 +2263,9 @@ function CheckoutContent() {
                 onClick={handlePay}
                 disabled={isSubmitting || countdownSeconds <= 0}
                 className={`${styles.mainPayBtn} ${
-                  isSubmitting || countdownSeconds <= 0 ? styles.mainPayBtnDisabled : ''
+                  isSubmitting || countdownSeconds <= 0
+                    ? styles.mainPayBtnDisabled
+                    : ""
                 }`}
               >
                 {isSubmitting ? (
@@ -1567,28 +2276,31 @@ function CheckoutContent() {
                 ) : countdownSeconds <= 0 ? (
                   <>
                     <XCircle size={18} />
-                    <span>Đơn hàng đã hết hạn (quá 5 phút)</span>
+                    <span>Đơn hàng đã hết hạn (quá 15 phút)</span>
                   </>
                 ) : (
                   <>
                     <Lock size={16} />
                     <span>
-                      {selectedMethod === 'EWALLET'
+                      {selectedMethod === "EWALLET"
                         ? `Xác nhận đã chuyển khoản • ${vnd(totalAmount)} →`
-                        : selectedMethod === 'BANK_CARD'
-                          ? `Thanh toán qua Thẻ • ${vnd(totalAmount)} →`
-                          : `Xác thực 1-Chạm • ${vnd(totalAmount)} →`}
+                        : selectedMethod === "BANK_CARD"
+                        ? `Thanh toán qua Thẻ • ${vnd(totalAmount)} →`
+                        : `Xác thực 1-Chạm • ${vnd(totalAmount)} →`}
                     </span>
                   </>
                 )}
               </button>
 
               <div className={styles.paymentFooterInfo}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <ShieldCheck size={14} style={{ color: '#15803d' }} />
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <ShieldCheck size={14} style={{ color: "#15803d" }} />
                   <span>Bảo mật 256-bit SSL</span>
                 </div>
-                <Link href="/cart" style={{ color: '#78716c', textDecoration: 'underline' }}>
+                <Link
+                  href="/cart"
+                  style={{ color: "#78716c", textDecoration: "underline" }}
+                >
                   Quay lại giỏ hàng
                 </Link>
               </div>
@@ -1599,103 +2311,265 @@ function CheckoutContent() {
         {/* ── 3 Bottom Feature Commitment Cards ── */}
         <div className={styles.bottomCommitmentsGrid}>
           <div className={styles.commitmentCard}>
-            <Leaf size={22} strokeWidth={1.8} style={{ color: '#845326', flexShrink: 0 }} />
+            <Leaf
+              size={22}
+              strokeWidth={1.8}
+              style={{ color: "#845326", flexShrink: 0 }}
+            />
             <div>
-              <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#1c1917' }}>Eco-Friendly Cup</h4>
-              <p style={{ margin: '2px 0 0 0', fontSize: 12, color: '#78716c' }}>Cốc bã mía phân hủy 100%</p>
+              <h4
+                style={{
+                  margin: 0,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  color: "#1c1917",
+                }}
+              >
+                Eco-Friendly Cup
+              </h4>
+              <p
+                style={{ margin: "2px 0 0 0", fontSize: 12, color: "#78716c" }}
+              >
+                Cốc bã mía phân hủy 100%
+              </p>
             </div>
           </div>
 
           <div className={styles.commitmentCard}>
-            <Clock size={22} strokeWidth={1.8} style={{ color: '#845326', flexShrink: 0 }} />
+            <Clock
+              size={22}
+              strokeWidth={1.8}
+              style={{ color: "#845326", flexShrink: 0 }}
+            />
             <div>
-              <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#1c1917' }}>Không Cần Xếp Hàng</h4>
-              <p style={{ margin: '2px 0 0 0', fontSize: 12, color: '#78716c' }}>Đến lấy nước ngay khi sẵn sàng</p>
+              <h4
+                style={{
+                  margin: 0,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  color: "#1c1917",
+                }}
+              >
+                Không Cần Xếp Hàng
+              </h4>
+              <p
+                style={{ margin: "2px 0 0 0", fontSize: 12, color: "#78716c" }}
+              >
+                Đến lấy nước ngay khi sẵn sàng
+              </p>
             </div>
           </div>
 
           <div className={styles.commitmentCard}>
-            <Sparkles size={22} strokeWidth={1.8} style={{ color: '#845326', flexShrink: 0 }} />
+            <Sparkles
+              size={22}
+              strokeWidth={1.8}
+              style={{ color: "#845326", flexShrink: 0 }}
+            />
             <div>
-              <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#1c1917' }}>Hạt Vàng BrewClub</h4>
-              <p style={{ margin: '2px 0 0 0', fontSize: 12, color: '#78716c' }}>Tích điểm tự động theo tài khoản</p>
+              <h4
+                style={{
+                  margin: 0,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  color: "#1c1917",
+                }}
+              >
+                Hạt Vàng BrewClub
+              </h4>
+              <p
+                style={{ margin: "2px 0 0 0", fontSize: 12, color: "#78716c" }}
+              >
+                Tích điểm tự động theo tài khoản
+              </p>
             </div>
           </div>
         </div>
 
         {/* ── Biometric Face ID Scanning Modal ── */}
         {showBiometricModal && (
-          <div className={styles.biometricModalOverlay} onClick={() => setShowBiometricModal(false)}>
-            <div className={styles.biometricModalBox} onClick={(e) => e.stopPropagation()}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e8dfd5', paddingBottom: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {biometricType === 'APPLE_PAY' ? (
-                    <div style={{ padding: '3px 8px', borderRadius: 6, background: '#000000', color: '#ffffff', display: 'flex', alignItems: 'center' }}>
+          <div
+            className={styles.biometricModalOverlay}
+            onClick={() => setShowBiometricModal(false)}
+          >
+            <div
+              className={styles.biometricModalBox}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  borderBottom: "1px solid #e8dfd5",
+                  paddingBottom: 10,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {biometricType === "APPLE_PAY" ? (
+                    <div
+                      style={{
+                        padding: "3px 8px",
+                        borderRadius: 6,
+                        background: "#000000",
+                        color: "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
                       <ApplePayLogo />
                     </div>
                   ) : (
-                    <div style={{ padding: '3px 8px', borderRadius: 6, background: '#ffffff', border: '1px solid #d6d3d1', fontSize: 12, fontWeight: 700 }}>
-                      <span style={{ color: '#2563eb' }}>G</span> Pay
+                    <div
+                      style={{
+                        padding: "3px 8px",
+                        borderRadius: 6,
+                        background: "#ffffff",
+                        border: "1px solid #d6d3d1",
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      <span style={{ color: "#2563eb" }}>G</span> Pay
                     </div>
                   )}
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#1a120b' }}>BrewLite Roastery</span>
+                  <span
+                    style={{ fontSize: 13, fontWeight: 700, color: "#1a120b" }}
+                  >
+                    BrewLite Roastery
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowBiometricModal(false)}
-                  style={{ width: 28, height: 28, borderRadius: '50%', background: '#e7e5e4', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: "50%",
+                    background: "#e7e5e4",
+                    border: "none",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                  }}
                 >
                   <X size={15} />
                 </button>
               </div>
 
               {/* Chi tiết đơn thanh toán */}
-              <div style={{ background: '#ffffff', borderRadius: 14, padding: 12, border: '1px solid #ede7de', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f5f5f4', paddingBottom: 6 }}>
-                  <span style={{ color: '#78716c' }}>Đơn hàng:</span>
-                  <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>#{pendingOrderId || 'NEW'}</span>
+              <div
+                style={{
+                  background: "#ffffff",
+                  borderRadius: 14,
+                  padding: 12,
+                  border: "1px solid #ede7de",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                  fontSize: 12,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    borderBottom: "1px solid #f5f5f4",
+                    paddingBottom: 6,
+                  }}
+                >
+                  <span style={{ color: "#78716c" }}>Đơn hàng:</span>
+                  <span style={{ fontFamily: "monospace", fontWeight: 700 }}>
+                    #{pendingOrderId || "NEW"}
+                  </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f5f5f4', paddingBottom: 6 }}>
-                  <span style={{ color: '#78716c' }}>Thẻ thanh toán:</span>
-                  <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>Techcombank Visa •••• 8899</span>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    borderBottom: "1px solid #f5f5f4",
+                    paddingBottom: 6,
+                  }}
+                >
+                  <span style={{ color: "#78716c" }}>Thẻ thanh toán:</span>
+                  <span style={{ fontFamily: "monospace", fontWeight: 600 }}>
+                    Techcombank Visa •••• 8899
+                  </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 2 }}>
-                  <span style={{ fontWeight: 600, color: '#44403c' }}>Tổng thanh toán:</span>
-                  <span style={{ fontWeight: 800, fontSize: 16, color: '#1a120b' }}>{vnd(totalAmount)}</span>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    paddingTop: 2,
+                  }}
+                >
+                  <span style={{ fontWeight: 600, color: "#44403c" }}>
+                    Tổng thanh toán:
+                  </span>
+                  <span
+                    style={{ fontWeight: 800, fontSize: 16, color: "#1a120b" }}
+                  >
+                    {vnd(totalAmount)}
+                  </span>
                 </div>
               </div>
 
               {/* Khu vực animation laser quét Face ID */}
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '10px 0' }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 12,
+                  padding: "10px 0",
+                }}
+              >
                 <div className={styles.scannerBox}>
-                  {biometricState === 'SCANNING' && (
+                  {biometricState === "SCANNING" && (
                     <>
                       <div className={styles.laserLine} />
-                      <ScanFace size={40} style={{ color: '#845326' }} />
+                      <ScanFace size={40} style={{ color: "#845326" }} />
                     </>
                   )}
-                  {biometricState === 'SUCCESS' && (
-                    <div style={{ color: '#16a34a' }}>
+                  {biometricState === "SUCCESS" && (
+                    <div style={{ color: "#16a34a" }}>
                       <CheckCircle2 size={44} strokeWidth={2.5} />
                     </div>
                   )}
-                  {biometricState === 'FAILED' && (
-                    <div style={{ color: '#dc2626' }}>
+                  {biometricState === "FAILED" && (
+                    <div style={{ color: "#dc2626" }}>
                       <XCircle size={44} strokeWidth={2.5} />
                     </div>
                   )}
                 </div>
 
-                <div style={{ textAlign: 'center' }}>
-                  <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: '#1a120b' }}>
-                    {biometricState === 'SCANNING' && 'Đang xác thực Face ID / Sinh trắc học...'}
-                    {biometricState === 'SUCCESS' && 'Xác thực thành công!'}
-                    {biometricState === 'FAILED' && 'Xác thực thất bại (Demo)'}
+                <div style={{ textAlign: "center" }}>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontWeight: 700,
+                      fontSize: 14,
+                      color: "#1a120b",
+                    }}
+                  >
+                    {biometricState === "SCANNING" &&
+                      "Đang xác thực Face ID / Sinh trắc học..."}
+                    {biometricState === "SUCCESS" && "Xác thực thành công!"}
+                    {biometricState === "FAILED" && "Xác thực thất bại (Demo)"}
                   </p>
-                  <p style={{ margin: '4px 0 0 0', fontSize: 12, color: '#78716c' }}>
-                    {biometricState === 'SCANNING' && 'Vui lòng nhìn vào thiết bị để phê duyệt thanh toán'}
-                    {biometricState === 'SUCCESS' && 'Đang chuyển giao đơn hàng đến Barista...'}
-                    {biometricState === 'FAILED' && 'Giao dịch bị từ chối'}
+                  <p
+                    style={{
+                      margin: "4px 0 0 0",
+                      fontSize: 12,
+                      color: "#78716c",
+                    }}
+                  >
+                    {biometricState === "SCANNING" &&
+                      "Vui lòng nhìn vào thiết bị để phê duyệt thanh toán"}
+                    {biometricState === "SUCCESS" &&
+                      "Đang chuyển giao đơn hàng đến Barista..."}
+                    {biometricState === "FAILED" && "Giao dịch bị từ chối"}
                   </p>
                 </div>
               </div>
@@ -1703,7 +2577,16 @@ function CheckoutContent() {
               <button
                 type="button"
                 onClick={() => setShowBiometricModal(false)}
-                style={{ width: '100%', padding: '8px 0', border: 'none', background: 'transparent', color: '#78716c', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                style={{
+                  width: "100%",
+                  padding: "8px 0",
+                  border: "none",
+                  background: "transparent",
+                  color: "#78716c",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
               >
                 Hủy giao dịch
               </button>
@@ -1719,10 +2602,36 @@ export default function CheckoutPage() {
   return (
     <Suspense
       fallback={
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#faf6f0' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 36, height: 36, borderRadius: '50%', border: '3px solid #2c1810', borderTopColor: 'transparent', animation: 'spin 1s linear infinite' }} />
-            <p style={{ color: '#78716c', fontSize: 14 }}>Đang tải trang thanh toán...</p>
+        <div
+          style={{
+            minHeight: "100vh",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "#faf6f0",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 12,
+            }}
+          >
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: "50%",
+                border: "3px solid #2c1810",
+                borderTopColor: "transparent",
+                animation: "spin 1s linear infinite",
+              }}
+            />
+            <p style={{ color: "#78716c", fontSize: 14 }}>
+              Đang tải trang thanh toán...
+            </p>
           </div>
         </div>
       }

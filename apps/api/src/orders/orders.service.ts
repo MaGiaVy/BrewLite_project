@@ -18,7 +18,7 @@ import { normalizeIdempotencyKey } from '../common/helpers/idempotency-key.helpe
 export type { RequiredIngredientItem };
 
 const POINTS_PER_VND = 1000;
-const ORDER_PAYMENT_TTL_MS = 5 * 60 * 1000; // 5 minutes (300s)
+const ORDER_PAYMENT_TTL_MS = 15 * 60 * 1000; // 15 minutes (900s)
 const MAX_INGREDIENT_LOCK_RETRIES = 3;
 
 @Injectable()
@@ -27,12 +27,14 @@ export class OrdersService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  // Hủy các đơn hàng PENDING/PAYMENT_FAILED quá hạn 15 phút và hoàn kho BOM
   async cancelExpiredPendingOrders(): Promise<number> {
-    return expirePendingOrders(this.prisma, this.logger, { timeoutMinutes: 5 });
+    return expirePendingOrders(this.prisma, this.logger, { timeoutMinutes: 15 });
   }
 
   private computeRequiredIngredients = computeRequiredIngredients;
 
+  // Chuẩn hóa payload đơn hàng để đối chiếu phát hiện xung đột Idempotency-Key
   private serializeOrderPayload(dto: CreateOrderDto): string {
     return JSON.stringify({
       discountCode: dto.discountCode?.trim().toUpperCase() || null,
@@ -49,6 +51,7 @@ export class OrdersService {
     });
   }
 
+  // Đóng gói dữ liệu phản hồi chuẩn khi tạo đơn hàng mới hoặc trả về đơn trùng
   private buildCreateOrderResponse(order: any, extra?: { isIdempotent?: boolean }) {
     return {
       id: order.id,
@@ -62,10 +65,12 @@ export class OrdersService {
     };
   }
 
+  // Tạo đơn hàng mới: kiểm tra Idempotency, tính giá từ DB, áp voucher và trừ kho BOM (POST /orders)
   async createOrder(dto: CreateOrderDto, userId: number, idempotencyKey?: string) {
     const normalizedKey = normalizeIdempotencyKey(idempotencyKey);
     const payloadSnapshot = normalizedKey ? this.serializeOrderPayload(dto) : undefined;
 
+    // Kiểm tra Idempotency-Key chống tạo đơn trùng
     if (userId && normalizedKey && this.prisma.order?.findUnique) {
       const existingOrder = await this.prisma.order.findUnique({
         where: {
@@ -89,7 +94,7 @@ export class OrdersService {
       }
     }
 
-    // 1. Tính rawSubtotal và serverUnitPrice hoàn toàn từ DB
+    // Tự tính lại đơn giá từng món, phụ thu size và topping từ DB (0% VAT)
     const productIds = [...new Set(dto.items.map((i) => i.productId))];
 
     const [products, toppingRecipes, globalSizePricing] = await Promise.all([
@@ -164,7 +169,7 @@ export class OrdersService {
             throw new BadRequestException('Tên topping không được để trống');
           }
           const lowerTop = cleanTop.toLowerCase();
-          // C-01: Exact match only across active toppings (no substring fallback, no 8000đ fallback)
+          // Khớp chính xác mã hoặc tên topping đang hoạt động, không khớp chuỗi con
           const matchedTopping = activeToppingRecipes.find(
             (tr: any) =>
               tr.toppingId?.toLowerCase() === lowerTop ||
@@ -198,9 +203,10 @@ export class OrdersService {
       rawSubtotal += serverUnitPrice * item.quantity;
     }
 
-    // 2. Transaction: Voucher + BOM Ingredient Optimistic Locking + tạo đơn PENDING
+    // Giao dịch tạo đơn: khóa dòng User, áp voucher, trừ kho BOM và lưu đơn hàng
     try {
       const order = await this.prisma.$transaction(async (tx: any) => {
+        // Khóa dòng User (FOR UPDATE) và chặn vượt quá 5 đơn chờ thanh toán
         if (userId && typeof tx.$queryRaw === 'function') {
           await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
         }
@@ -227,6 +233,7 @@ export class OrdersService {
         let voucherMinOrderAmount: number | null = null;
         let voucherMaxDiscountAmount: number | null = null;
 
+        // Kiểm tra điều kiện và trừ voucher cá nhân hoặc mã giảm giá hệ thống
         if (dto.discountCode && dto.discountCode.trim()) {
           const code = dto.discountCode.trim().toUpperCase();
 
@@ -411,9 +418,10 @@ export class OrdersService {
           }
         }
 
-        // SRS v4.3 AC-03.3: 0% VAT
+        // Tính tổng tiền thanh toán sau giảm giá (0% VAT)
         const totalAmount = Math.max(0, rawSubtotal - discountAmount);
 
+        // Tính định lượng BOM và trừ kho bằng Optimistic Locking (version + 1)
         const requiredIngredients = await this.computeRequiredIngredients(
           tx,
           dto.items,
@@ -521,6 +529,7 @@ export class OrdersService {
           }
         }
 
+        // Lưu đơn hàng (chuyển thẳng PAID nếu 0đ) và ghi sổ kho xuất bán (SALE)
         const newOrder = await tx.order.create({
           data: {
             ...(totalAmount === 0 ? { status: OrderStatus.PAID } : {}),
@@ -586,6 +595,7 @@ export class OrdersService {
 
       return this.buildCreateOrderResponse(order);
     } catch (err: any) {
+      // Xử lý trùng khóa P2002 khi có hai request đồng thời dùng chung Idempotency-Key
       if (err?.code === 'P2002' && userId && normalizedKey && this.prisma.order?.findUnique) {
         const concurrentOrder = await this.prisma.order.findUnique({
           where: {
@@ -616,7 +626,7 @@ export class OrdersService {
    * GET /orders — Danh sách toàn bộ đơn hàng cho trang Admin (/admin)
    */
   async getAllOrdersForAdmin() {
-    await expirePendingOrders(this.prisma, this.logger, { timeoutMinutes: 5 }).catch(() => 0);
+    await expirePendingOrders(this.prisma, this.logger, { timeoutMinutes: 15 }).catch(() => 0);
 
     return this.prisma.order.findMany({
       include: {
@@ -639,7 +649,7 @@ export class OrdersService {
   async getMyOrders(userId: number) {
     await expirePendingOrders(this.prisma, this.logger, {
       userId,
-      timeoutMinutes: 5,
+      timeoutMinutes: 15,
     }).catch(() => 0);
 
     const orders = await this.prisma.order.findMany({
@@ -794,6 +804,7 @@ export class OrdersService {
 
     const isStaffOrAdmin = userRole === Role.STAFF || userRole === Role.ADMIN;
 
+    // Kiểm tra quyền thao tác: khách hàng chỉ được hủy hoặc thử lại thanh toán đơn của mình
     if (!isStaffOrAdmin) {
       if (order.userId === null || order.userId !== userId) {
         throw new ForbiddenException('Bạn không có quyền thao tác trên đơn hàng này');
@@ -826,6 +837,7 @@ export class OrdersService {
       }
     }
 
+    // Chặn cập nhật trực tiếp sang PAID hoặc PAYMENT_FAILED ngoài luồng cổng thanh toán
     if (nextStatus === OrderStatus.PAID) {
       throw new BadRequestException(
         'Trạng thái ĐÃ THANH TOÁN (PAID) chỉ được phép cập nhật thông qua Cổng thanh toán hoặc Xác nhận thanh toán hợp lệ.',
@@ -840,6 +852,7 @@ export class OrdersService {
 
     const previousStatus = order.status;
 
+    // Gắn thông tin nhân viên phụ trách và xác thực bước chuyển theo máy trạng thái
     let staffData: { staffId?: number | null; staffName?: string | null } = {};
     if (isStaffOrAdmin && (nextStatus === OrderStatus.PREPARING || !(order as any).staffId)) {
       try {
@@ -860,7 +873,7 @@ export class OrdersService {
 
     assertTransition(previousStatus, nextStatus);
 
-    // Retry thanh toán (PAYMENT_FAILED -> PENDING): kiểm tra TTL 5 phút
+    // Retry thanh toán (PAYMENT_FAILED -> PENDING): kiểm tra TTL 15 phút
     if (
       previousStatus === OrderStatus.PAYMENT_FAILED &&
       nextStatus === OrderStatus.PENDING
@@ -884,12 +897,12 @@ export class OrdersService {
           if (casResult.count > 0) {
             await refundOrderResources(tx, order, {
               performedBy: userId ? `User #${userId}` : 'Hệ thống (Auto-Expire)',
-              notePrefix: 'Hoàn kho do đơn hàng quá hạn 5 phút khi thử lại',
+              notePrefix: 'Hoàn kho do đơn hàng quá hạn 15 phút khi thử lại',
             });
           }
         });
         throw new BadRequestException(
-          'Đơn hàng đã quá hạn thanh toán (5 phút) và đã được tự động hủy.',
+          'Đơn hàng đã quá hạn thanh toán (15 phút) và đã được tự động hủy.',
         );
       }
 
@@ -933,6 +946,7 @@ export class OrdersService {
       };
     }
 
+    // Hủy đơn hàng: chuyển sang CANCELLED qua CAS và hoàn kho BOM + voucher
     if (nextStatus === OrderStatus.CANCELLED && this.prisma.$transaction) {
       const updated = await this.prisma.$transaction(async (tx: any) => {
         const casResult = await tx.order.updateMany({
@@ -982,6 +996,7 @@ export class OrdersService {
       };
     }
 
+    // Cộng điểm Hạt Vàng khi đơn hoàn tất (COMPLETED) trong cùng giao dịch CAS
     if (nextStatus === OrderStatus.COMPLETED && this.prisma.$transaction) {
       const updated = await this.prisma.$transaction(async (tx: any) => {
         const casResult = await tx.order.updateMany({
@@ -1045,6 +1060,7 @@ export class OrdersService {
       };
     }
 
+    // Cập nhật các trạng thái pha chế trung gian (PREPARING, READY) qua CAS
     const casResult = await this.prisma.order.updateMany({
       where: {
         id: orderId,
@@ -1094,10 +1110,11 @@ export class OrdersService {
     };
   }
 
+  // Lấy chi tiết đơn hàng theo ID kèm ảnh món và kiểm tra quyền sở hữu (GET /orders/:id)
   async getOrderById(orderId: number, userId: number, userRole?: Role) {
     await expirePendingOrders(this.prisma, this.logger, {
       orderId,
-      timeoutMinutes: 5,
+      timeoutMinutes: 15,
     }).catch(() => 0);
 
     const order = await this.prisma.order.findUnique({
@@ -1144,6 +1161,7 @@ export class OrdersService {
     };
   }
 
+  // Xóa đơn hàng đã hủy hoặc chưa thanh toán (hoàn kho BOM + voucher qua CAS trước khi xóa)
   async deleteOrder(orderId: number, userId: number, userRole?: Role) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },

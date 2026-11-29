@@ -205,6 +205,7 @@ function AuthLayoutInner({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Khung giao diện chung cho trang Đăng nhập và Đăng ký tài khoản BrewLite
 export function AuthLayoutShell({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<div style={{ minHeight: '100vh', background: '#fef8f4' }} />}>
@@ -213,6 +214,7 @@ export function AuthLayoutShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Form đăng nhập tài khoản bằng email & mật khẩu và điều hướng theo vai trò (ADMIN / STAFF / CUSTOMER)
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -240,6 +242,7 @@ function LoginFormContent() {
     return () => clearTimeout(timer);
   }, [email, password]);
 
+  // Kiểm tra định dạng email/mật khẩu và gửi yêu cầu đăng nhập
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -257,6 +260,7 @@ function LoginFormContent() {
 
     setIsLoading(true);
     try {
+      // Đăng nhập tài khoản lấy JWT token (POST /auth/login)
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -432,6 +436,7 @@ export function LoginForm() {
   );
 }
 
+// Form đăng ký tài khoản khách hàng mới và tự động đăng nhập sau khi tạo thành công
 function RegisterFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -449,6 +454,7 @@ function RegisterFormContent() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Kiểm tra dữ liệu nhập và gửi yêu cầu tạo tài khoản khách hàng mới
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -483,6 +489,7 @@ function RegisterFormContent() {
 
     setIsLoading(true);
     try {
+      // Đăng ký tài khoản người dùng mới (POST /auth/register)
       const res = await fetch(`${API_BASE}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
