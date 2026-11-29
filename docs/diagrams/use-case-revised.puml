@@ -1,6 +1,6 @@
 @startuml use_case_revised
 left to right direction
-title Hình 1.1: Sơ đồ Use Case Toàn hệ thống BrewLite (Revised)
+title Hình 1.1: Sơ đồ Use Case Toàn hệ thống BrewLite
 
 skinparam monochrome true
 skinparam shadowing false
@@ -8,8 +8,8 @@ skinparam backgroundColor #FFFFFF
 skinparam defaultFontName "Arial"
 skinparam defaultFontSize 12
 skinparam linetype polyline
-skinparam nodesep 25
-skinparam ranksep 60
+skinparam nodesep 20
+skinparam ranksep 65
 
 skinparam actor {
   BackgroundColor #FFFFFF
@@ -27,38 +27,67 @@ skinparam rectangle {
   FontColor #000000
 }
 
+' Tác nhân chính (Primary Actors) - Kế thừa từ Người dùng (Generalization)
+actor "Người dùng\n(User)" as User
 actor "Khách hàng\n(Customer)" as Customer
 actor "Nhân viên quầy\n(Staff / Barista)" as Staff
 actor "Quản trị viên\n(Admin)" as Admin
-actor "<<System>>\nCổng thanh toán\n(ZaloPay / Mock)" as Gateway
+
+' Tác nhân phụ (Secondary Actor)
+actor "<<System>>\nCổng thanh toán\nZaloPay" as Gateway
 
 rectangle "Hệ thống BrewLite" {
-  usecase "UC-01: Xem thực đơn, Chi tiết món & Tồn kho khả dụng" as UC1
-  usecase "UC-02: Quản lý giỏ hàng" as UC2
-  usecase "UC-03: Đặt đơn hàng, Giữ kho BOM & Áp dụng Voucher" as UC3
-  usecase "UC-04: Thanh toán trực tuyến (ZaloPay / Mock)" as UC4
-  usecase "UC-05: Theo dõi, Lịch sử, Hủy đơn & Điểm Hạt Vàng" as UC5
-  usecase "UC-06: Đăng ký, Đăng nhập & Phân quyền (JWT / RBAC)" as UC6
-  usecase "UC-07: Tiếp nhận KDS, Pha chế & Hủy đơn trước khi pha" as UC7
-  usecase "UC-08: Quản trị Thực đơn, Kho BOM, Voucher & Tài khoản" as UC8
-  usecase "UC-09: Xem báo cáo thống kê, Doanh thu & Nhật ký kho" as UC9
+  ' Khai báo ngược từ UC-12 về UC-01 để Graphviz LR xếp xuôi từ trên xuống dưới (UC-01 -> UC-12)
+  usecase "UC-12: Xem báo cáo & Thống kê" as UC12
+  usecase "UC-11: Quản lý tài khoản & Phân quyền" as UC11
+  usecase "UC-10: Quản lý khuyến mãi (Voucher)" as UC10
+  usecase "UC-09: Quản lý thực đơn & Kho nguyên liệu" as UC9
+  usecase "UC-08: Xử lý đơn pha chế (KDS)" as UC8
+  usecase "UC-07: Quản lý đơn hàng & Tích điểm" as UC7
+  usecase "UC-06: Thanh toán trực tuyến" as UC6
+  usecase "UC-05: Đặt hàng" as UC5
+  usecase "UC-04: Quản lý giỏ hàng" as UC4
+  usecase "UC-03: Xem thực đơn & Chi tiết món" as UC3
+  usecase "UC-02: Đăng ký tài khoản" as UC2
+  usecase "UC-01: Đăng nhập & Đăng xuất" as UC1
+
+  ' Ép thứ tự xuôi tuyệt đối UC-01 -> UC-12 từ trên xuống dưới (trong chế độ left to right)
+  UC1 -[hidden]left- UC2
+  UC2 -[hidden]left- UC3
+  UC3 -[hidden]left- UC4
+  UC4 -[hidden]left- UC5
+  UC5 -[hidden]left- UC6
+  UC6 -[hidden]left- UC7
+  UC7 -[hidden]left- UC8
+  UC8 -[hidden]left- UC9
+  UC9 -[hidden]left- UC10
+  UC10 -[hidden]left- UC11
+  UC11 -[hidden]left- UC12
 }
 
+' Quan hệ kế thừa Actor (UML Generalization)
+User <|-- Customer
+User <|-- Staff
+User <|-- Admin
+
 ' Chuẩn UML 2.x: đường trơn (--) không đầu mũi tên cho Association
-Customer -- UC1
+User -- UC1
+
 Customer -- UC2
 Customer -- UC3
 Customer -- UC4
 Customer -- UC5
 Customer -- UC6
+Customer -- UC7
 
-Staff -- UC6
-Staff -- UC7
+Staff -- UC8
 
-Admin -- UC6
 Admin -- UC8
 Admin -- UC9
+Admin -- UC10
+Admin -- UC11
+Admin -- UC12
 
-UC4 -- Gateway
+UC6 -- Gateway
 
 @enduml
