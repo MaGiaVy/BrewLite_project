@@ -28,7 +28,7 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(10, { message: "Số điện thoại không được vượt quá 30 ký tự" })
+  @MaxLength(10, { message: "Số điện thoại không được vượt quá 10 ký tự" })
   @NoUnsafeHtml()
   phone?: string;
 }
