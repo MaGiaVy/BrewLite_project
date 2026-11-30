@@ -12,14 +12,12 @@ Biểu đồ hoạt động toàn trình (**End-to-End Activity Diagram**) mô t
 
 ---
 
-## 2. Cấu trúc Swimlanes (6 Làn hoạt động chính)
+## 2. Cấu trúc Swimlanes (4 Làn hoạt động chính)
 
-1. **Khách hàng (`Customer`)**: Tương tác UI chọn món, tùy chỉnh đồ uống/bánh, xác nhận giỏ hàng, thanh toán và nhận đồ uống.
-2. **Web Next.js (`Frontend`)**: App Router pages (`/menu`, `/products/[id]`, `/cart`, `/auth/login`, `/checkout`, `/gateway/zalopay`, `/orders/[id]`) và Zustand store (`localStorage`).
-3. **NestJS API (`Backend`)**: Xác thực JWT (`7d`, đổi mật khẩu qua `PATCH /auth/profile` cấp `accessToken` mới với `tokenVersion + 1`), kiểm tra `Idempotency-Key`, giới hạn `< 5` đơn chưa hoàn tất (`PENDING` + `PAYMENT_FAILED`), kiểm tra `Recipe` bắt buộc, tính tổng tiền (0% VAT) & áp dụng Voucher, tạo giao dịch thanh toán, xác thực chữ ký HMAC-SHA256 của ZaloPay, và Cron Job hết hạn đơn (`ExpireOrdersJob`).
-4. **ZaloPay / Mock (`Gateway`)**: Mô phỏng cổng thanh toán ZaloPay Sandbox (`v2/create`, callback IPN Key2, `v2/query`) và Mock Payment (`POST /payments` cho Thẻ / VietQR / Apple Pay).
-5. **PostgreSQL (`Database`)**: Thực thi transaction giữ kho BOM bằng Optimistic Locking (`Ingredient.version`), lưu `Order`, `Payment`, `InventoryLog`, và cập nhật điểm Hạt Vàng (`User.loyaltyPoints`) khi đơn chuyển sang `COMPLETED`.
-6. **Nhân viên quầy KDS (`/staff`)**: Theo dõi hàng đợi pha chế và chuyển trạng thái `PAID -> PREPARING -> READY -> COMPLETED` (hoặc hủy đơn `PAID` trước khi pha qua `PATCH /orders/:id/status`).
+1. **Khách hàng (`Web App`)**: Tương tác UI trên Next.js (`/menu`, `/products/[id]`, `/cart`, `/auth/login`, `/checkout`, `/gateway/zalopay`, `/orders/[id]`), giỏ hàng Zustand (`localStorage`), vòng đăng nhập/đăng ký khi chưa có JWT, chọn phương thức thanh toán và nhận đồ uống.
+2. **Hệ thống Backend (`NestJS & DB`)**: Xác thực JWT (`7d`, đổi mật khẩu qua `PATCH /auth/profile` cấp `accessToken` mới với `tokenVersion + 1`), kiểm tra `Idempotency-Key`, giới hạn `< 5` đơn chưa hoàn tất (`PENDING` + `PAYMENT_FAILED`), kiểm tra `Recipe` bắt buộc, tính tổng tiền (`0% VAT`) & áp dụng Voucher, transaction PostgreSQL giữ kho BOM bằng Optimistic Locking (`Ingredient.version`), xác thực chữ ký HMAC-SHA256 của ZaloPay, lưu `Order` / `Payment` / `InventoryLog`, Cron Job hết hạn đơn (`ExpireOrdersJob`), và cộng điểm Hạt Vàng (`User.loyaltyPoints`) khi đơn đạt `COMPLETED`.
+3. **Cổng thanh toán (`ZaloPay / Mock`)**: Xử lý cổng ZaloPay Sandbox (`v2/create`, xác nhận `/zalopay/confirm` hoặc IPN `/zalopay/callback` ký HMAC Key2) và Mock Payment (`POST /payments` cho Thẻ / VietQR / Apple Pay).
+4. **Nhân viên quầy (`Barista KDS`)**: Màn hình `/staff` polling hàng đợi pha chế mỗi 3 giây và chuyển trạng thái `PAID -> PREPARING -> READY -> COMPLETED` (hoặc hủy đơn `PAID` trước khi pha qua `PATCH /orders/:id/status`).
 
 ---
 
@@ -31,7 +29,7 @@ Biểu đồ hoạt động toàn trình (**End-to-End Activity Diagram**) mô t
   * Đồ uống: Size (`S`/`M`/`L`), Nhiệt độ (`Đá lạnh`/`Nóng ấm`), Độ ngọt (`0%`–`100%`), Mức đá (`Không đá`/`Đá riêng`/`Ít đá`/`Bình thường`), và Topping (VD: Kem muối biển, Thạch, Trân châu, Shot Espresso...).
   * Bánh nướng (`Bakery`): dùng size mặc định `ALL`, tùy chọn cách thưởng thức (`Hâm nóng giòn`/`Dùng ngay`) và Món ăn kèm.
 * **Khóa định danh giỏ hàng (`cart-store.ts`)**: Mỗi dòng giỏ hàng sử dụng composite key `lineId = ${productId}-${size}-${toppingIds.join(',')}` (tối đa **20 sản phẩm/dòng** ở UI).
-* **Kiểm tra đăng nhập (`/cart` -> `/checkout`)**: Nếu chưa có JWT hợp lệ, chuyển hướng sang `/auth/login?redirect=%2Fcheckout`.
+* **Kiểm tra đăng nhập (`/cart` -> `/checkout`)**: Nếu chưa có JWT hợp lệ, chuyển hướng sang `/auth/login?redirect=%2Fcheckout` (giữ nguyên giỏ hàng). Nếu nhập sai email/mật khẩu, form báo lỗi cho nhập lại; khi đăng nhập/đăng ký hợp lệ thì lưu JWT (7 ngày) + cookie role và tự động quay lại `/checkout`.
 
 ### Giai đoạn 2: Phase 1 — Tạo đơn & Giữ kho BOM (`POST /orders`)
 * **TTL Thanh toán thống nhất (15 phút / 900s)**: Giao diện (`/checkout`, `/gateway/zalopay`) và Backend thống nhất áp dụng **TTL 15 phút (900s)**.
